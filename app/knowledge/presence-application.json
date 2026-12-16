@@ -1,0 +1,364 @@
+{
+  "version": "presence-application-v1",
+  "items": [
+    {
+      "id": "presence-listening-01",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Где попугай и где кошка?",
+      "ja": "",
+      "options": [
+        "Попугай на балконе, кошка в комнате.",
+        "Попугай в комнате, кошка на балконе.",
+        "Попугай и кошка в комнате."
+      ],
+      "answers": [
+        "Попугай на балконе, кошка в комнате."
+      ],
+      "explanation": "ベランダに относится к インコ. 部屋に относится к ねこ. Оба названы с います.",
+      "transcript": "ベランダにインコがいます。部屋にねこがいます。",
+      "audio": {
+        "file": "presence-listening-01.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "36bc7844564316c76ebddcce93008ff573b732147bf24adfc25ec4c5c8ba6f89",
+        "durationMs": 3189
+      }
+    },
+    {
+      "id": "presence-listening-02",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Что есть в маленькой кухне и чего там нет?",
+      "ja": "",
+      "options": [
+        "Есть чашки, чайника нет.",
+        "Есть чайник, чашек нет.",
+        "Есть чайник и чашки."
+      ],
+      "answers": [
+        "Есть чайник, чашек нет."
+      ],
+      "explanation": "Положительное ポットがあります относится к чайнику. カップはありません говорит, что чашек нет.",
+      "transcript": "小さい台所にポットがあります。カップはありません。",
+      "audio": {
+        "file": "presence-listening-02.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "7707e7b2f2b6caab4b3b6d1a975cd1757b47e0b008ed718c7d4bc11b4ad8946c",
+        "durationMs": 3093
+      }
+    },
+    {
+      "id": "presence-listening-03",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Где лежит сумка?",
+      "ja": "",
+      "options": [
+        "Сбоку от шкафчика",
+        "Под шкафчиком",
+        "В шкафчике"
+      ],
+      "answers": [
+        "В шкафчике"
+      ],
+      "explanation": "かばん относится ロッカーの中. Сбоку от шкафчика находится зонт.",
+      "transcript": "傘はロッカーの横にあります。かばんはロッカーの中にあります。",
+      "audio": {
+        "file": "presence-listening-03.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "649f38a3262fa8870db8bcaefe8eb220ad2dcbc625dc017bcefa562ebf9ea79e",
+        "durationMs": 4597
+      }
+    },
+    {
+      "id": "presence-listening-04",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Где сейчас Кэнта?",
+      "ja": "",
+      "options": [
+        "В бассейне",
+        "На спортивной площадке",
+        "В раздевалке"
+      ],
+      "answers": [
+        "В бассейне"
+      ],
+      "explanation": "運動場にいません исключает площадку. プールにいます указывает на бассейн.",
+      "transcript": "けんたさんは運動場にいません。プールにいます。",
+      "audio": {
+        "file": "presence-listening-04.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "9d8cb2c7df0e5583059fc006f35f140e15a4c9f8311b9a12677cd010fd102ec0",
+        "durationMs": 2667
+      }
+    },
+    {
+      "id": "presence-listening-05",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Что есть в библиотеке из двух названных вещей?",
+      "ja": "",
+      "options": [
+        "Журналы",
+        "И журналы, и газеты",
+        "Газеты"
+      ],
+      "answers": [
+        "Газеты"
+      ],
+      "explanation": "雑誌はありません означает, что журналов нет. 新聞があります подтверждает наличие газет.",
+      "transcript": "図書室に雑誌はありません。新聞があります。",
+      "audio": {
+        "file": "presence-listening-05.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "3df17549707aa595f3733a99c64915833addcb5f0174d23d7519c8e7176d5997",
+        "durationMs": 3392
+      }
+    },
+    {
+      "id": "presence-listening-06",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "С какой стороны от ворот синий велосипед?",
+      "ja": "",
+      "options": [
+        "Справа",
+        "Слева",
+        "За воротами"
+      ],
+      "answers": [
+        "Слева"
+      ],
+      "explanation": "青い自転車 — синий велосипед. 門の左 — слева от ворот. Справа расположен красный.",
+      "transcript": "赤い自転車は門の右にあります。青い自転車は門の左にあります。",
+      "audio": {
+        "file": "presence-listening-06.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "3074929a0e7bc36d848e12bad127d7a99ebc9c9e6dfe2c681168d3b7da270b68",
+        "durationMs": 4203
+      }
+    },
+    {
+      "id": "presence-listening-07",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Кто есть в студии?",
+      "ja": "",
+      "options": [
+        "Женщина, мужчины нет.",
+        "Мужчина, женщины нет.",
+        "И мужчина, и женщина."
+      ],
+      "answers": [
+        "Мужчина, женщины нет."
+      ],
+      "explanation": "男の人がいます подтверждает присутствие мужчины. 女の人はいません отрицает присутствие женщины.",
+      "transcript": "アトリエに男の人がいます。女の人はいません。",
+      "audio": {
+        "file": "presence-listening-07.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "59a0a2413bbff4148675bb190556b0761580a32c9becdb065c57e11c3c920fd8",
+        "durationMs": 3701
+      }
+    },
+    {
+      "id": "presence-listening-08",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Что из названного есть в парке?",
+      "ja": "",
+      "options": [
+        "Туалет, телефона нет.",
+        "Телефон, туалета нет.",
+        "И телефон, и туалет."
+      ],
+      "answers": [
+        "Туалет, телефона нет."
+      ],
+      "explanation": "トイレはあります подтверждает наличие туалета. 電話はありません сообщает об отсутствии телефона.",
+      "transcript": "公園にトイレはあります。電話はありません。",
+      "audio": {
+        "file": "presence-listening-08.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "33ea712f4918280ca296e43b2f4d129237145cd4c8175ab02205bede5aa4a54e",
+        "durationMs": 2699
+      }
+    },
+    {
+      "id": "presence-listening-09",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Где находится велопарковка и где автомобильная стоянка?",
+      "ja": "",
+      "options": [
+        "Велопарковка напротив полицейского пункта, стоянка между ним и цветочным магазином.",
+        "Велопарковка между полицейским пунктом и цветочным магазином, стоянка напротив полицейского пункта.",
+        "И велопарковка, и стоянка между полицейским пунктом и цветочным магазином."
+      ],
+      "answers": [
+        "Велопарковка между полицейским пунктом и цветочным магазином, стоянка напротив полицейского пункта."
+      ],
+      "explanation": "駐輪場 — велопарковка. 間 указывает промежуток между двумя местами. 向かい означает «напротив».",
+      "transcript": "駐輪場は交番と花屋の間にあります。駐車場は交番の向かいにあります。",
+      "audio": {
+        "file": "presence-listening-09.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "789ef5e0058c7b7d65999b94c033bb8db9b40664099f1c8639aa0e84c7835fd9",
+        "durationMs": 5803
+      }
+    },
+    {
+      "id": "presence-listening-10",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Где сейчас преподаватель и где студенты занимаются по утрам?",
+      "ja": "",
+      "options": [
+        "Преподаватель в аудитории, студенты занимаются в коридоре.",
+        "Преподаватель и студенты сейчас в аудитории.",
+        "Преподаватель в коридоре, студенты занимаются в аудитории."
+      ],
+      "answers": [
+        "Преподаватель в коридоре, студенты занимаются в аудитории."
+      ],
+      "explanation": "廊下に задаёт место присутствия преподавателя. 教室で — место действия 勉強します.",
+      "transcript": "今、廊下に先生がいます。朝、学生は教室で勉強します。",
+      "audio": {
+        "file": "presence-listening-10.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "007a7134dc53cf5181051238da14381cc84127668ed1d8a530472b22c7da124b",
+        "durationMs": 4320
+      }
+    },
+    {
+      "id": "presence-speaking-01",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "living",
+      "kind": "speak",
+      "prompt": "Скажи вежливо, что в зрительном зале есть зритель. Начни с «зрительный зал» — 客席（きゃくせき）. «Зритель» — 観客（かんきゃく）.",
+      "ja": "",
+      "answers": [
+        "客席に観客がいます",
+        "きゃくせきにかんきゃくがいます",
+        "客席にかんきゃくがいます",
+        "きゃくせきに観客がいます",
+        "客席には観客がいます"
+      ],
+      "explanation": "С に назови место, затем представь человека с がいます."
+    },
+    {
+      "id": "presence-speaking-02",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "living",
+      "kind": "speak",
+      "prompt": "Младшую сестру уже ищут. Ответь вежливо, что её нет в ванной. Начни с 妹（いもうと）. «Ванная» — 浴室（よくしつ）.",
+      "ja": "",
+      "answers": [
+        "妹は浴室にいません",
+        "いもうとはよくしつにいません",
+        "妹はよくしつにいません",
+        "いもうとは浴室にいません",
+        "妹は浴室にはいません"
+      ],
+      "explanation": "妹は обозначает тему. Для отсутствия человека подходит いません."
+    },
+    {
+      "id": "presence-speaking-03",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "object",
+      "kind": "speak",
+      "prompt": "Описываешь двор. Скажи, что во дворе есть колодец. Начни с 庭（にわ）. «Колодец» — 井戸（いど）.",
+      "ja": "",
+      "answers": [
+        "庭に井戸があります",
+        "にわにいどがあります",
+        "庭にいどがあります",
+        "にわに井戸があります",
+        "庭には井戸があります"
+      ],
+      "explanation": "Колодец — неподвижный объект, поэтому あります. 庭に называет его место."
+    },
+    {
+      "id": "presence-speaking-04",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "object",
+      "kind": "speak",
+      "prompt": "В магазине спрашивают, есть ли весы. Вежливо спроси коллегу о наличии весов в подсобке. Начни с 物置（ものおき）. «Весы» — はかり.",
+      "ja": "",
+      "answers": [
+        "物置にはかりがありますか",
+        "ものおきにはかりがありますか",
+        "物置にははかりがありますか",
+        "ものおきにははかりがありますか"
+      ],
+      "explanation": "はかりが задаёт предмет вопроса. Вежливый вопрос заканчивается на ありますか."
+    },
+    {
+      "id": "presence-speaking-05",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "location",
+      "kind": "speak",
+      "prompt": "Друг ищет скамью. Скажи, что скамья слева от фонтана. Начни с ベンチ. «Фонтан» — 噴水（ふんすい）.",
+      "ja": "",
+      "answers": [
+        "ベンチは噴水の左にあります",
+        "ベンチはふんすいのひだりにあります",
+        "ベンチは噴水のひだりにあります",
+        "ベンチはふんすいの左にあります"
+      ],
+      "explanation": "噴水の左 — слева от фонтана. Скамья — предмет, поэтому あります."
+    },
+    {
+      "id": "presence-speaking-06",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "location",
+      "kind": "speak",
+      "prompt": "Спрашивают про хомяка. Вежливо скажи, что он под полкой. Начни с ハムスター, «полка» — 棚（たな）.",
+      "ja": "",
+      "answers": [
+        "ハムスターは棚の下にいます",
+        "ハムスターはたなのしたにいます",
+        "ハムスターは棚のしたにいます",
+        "ハムスターはたなの下にいます"
+      ],
+      "explanation": "棚の下 — под полкой. О хомяке говорят います."
+    }
+  ]
+}

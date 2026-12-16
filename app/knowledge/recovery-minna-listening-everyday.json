@@ -1,0 +1,493 @@
+{
+  "version": "recovery-minna-listening-everyday-v1",
+  "questions": [
+    {
+      "topicId": "n5-means-and-giving",
+      "skillId": "listening",
+      "id": "listen-minna-means-badge",
+      "kind": "choice",
+      "prompt": "Как нужно написать имя на бейдже?",
+      "ja": "",
+      "options": [
+        "По-английски",
+        "По-японски",
+        "На любом языке"
+      ],
+      "answers": [
+        "По-английски"
+      ],
+      "explanation": "英語で относится к карточке-бейджу. По-японски просят написать на отдельном листе.",
+      "audio": {
+        "file": "recovery-listen-minna-means-badge.mp3",
+        "durationMs": 5899,
+        "sha256": "4df00a60b0a8727799337a70ba351824b33a73c347e359b2da0884964a813df3",
+        "transcript": "カードには英語で名前を書いてください。となりの紙には、日本語で書いてください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-means-and-giving",
+      "skillId": "listening",
+      "id": "listen-minna-means-gloves",
+      "kind": "choice",
+      "prompt": "У кого теперь перчатки Лины?",
+      "ja": "",
+      "options": [
+        "У Лины",
+        "У младшей сестры говорящего",
+        "У говорящего"
+      ],
+      "answers": [
+        "У младшей сестры говорящего"
+      ],
+      "explanation": "リンさんから…もらいました сообщает, от кого получили перчатки. 妹にあげました означает, что затем их отдали младшей сестре.",
+      "audio": {
+        "file": "recovery-listen-minna-means-gloves.mp3",
+        "durationMs": 6251,
+        "sha256": "2ddc8b3ec24fab983e8243d181a826f7562ac6daf580bd99f92558a39bb16898",
+        "transcript": "リンさんから手ぶくろをもらいました。でも、わたしには小さいです。妹にあげました。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-adjective-description",
+      "skillId": "listening",
+      "id": "listen-minna-adjective-jacket",
+      "kind": "choice",
+      "prompt": "Как продавец описал синюю куртку?",
+      "ja": "",
+      "options": [
+        "Тяжёлая и тёплая",
+        "Лёгкая, но не очень тёплая",
+        "Лёгкая и очень тёплая"
+      ],
+      "answers": [
+        "Лёгкая, но не очень тёплая"
+      ],
+      "explanation": "軽い означает, что куртка лёгкая. あまりあたたかくない означает, что она не очень тёплая.",
+      "audio": {
+        "file": "recovery-listen-minna-adjective-jacket.mp3",
+        "durationMs": 5643,
+        "sha256": "a66617bf82d89acf2cc680c6d8282926837a1df24c2ec0e05764086fa450f3f6",
+        "transcript": "こちらが青いジャケットです。軽いです。でも、あまりあたたかくないです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-adjective-description",
+      "skillId": "listening",
+      "id": "listen-minna-adjective-river",
+      "kind": "choice",
+      "prompt": "Как говорящая описывает реку и дорогу рядом с ней?",
+      "ja": "",
+      "options": [
+        "Вода грязная, а на дороге тихо",
+        "Вода чистая, и на дороге тихо",
+        "Вода чистая, а на дороге шумно"
+      ],
+      "answers": [
+        "Вода чистая, а на дороге шумно"
+      ],
+      "explanation": "きれいです описывает чистую воду. 静かではありません относится к дороге и означает, что там не тихо.",
+      "audio": {
+        "file": "recovery-listen-minna-adjective-river.mp3",
+        "durationMs": 7360,
+        "sha256": "cbac070e3eb08d2ae3e2d14676ce0d4f8018aff1ed33f6bf953244ec43faa39b",
+        "transcript": "川の水はきれいです。でも、川のそばの道は静かではありません。車がたくさん通ります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-preferences-understanding-and-reasons",
+      "skillId": "listening",
+      "id": "listen-minna-preference-seasons",
+      "kind": "choice",
+      "prompt": "Какое время года любит говорящий?",
+      "ja": "",
+      "options": [
+        "Лето",
+        "Весну",
+        "Осень"
+      ],
+      "answers": [
+        "Осень"
+      ],
+      "explanation": "秋が好きです относится к говорящему. Лето любит его старший брат.",
+      "audio": {
+        "file": "recovery-listen-minna-preference-seasons.mp3",
+        "durationMs": 6112,
+        "sha256": "1a7310ab982a1f281c48529886260086f98f37e6aa67de3bfd6a005a00ccfae5",
+        "transcript": "わたしは秋が好きです。兄は夏が好きです。わたしは夏があまり好きじゃありません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-preferences-understanding-and-reasons",
+      "skillId": "listening",
+      "id": "listen-minna-preference-register",
+      "kind": "choice",
+      "prompt": "Что покупатель понимает немного?",
+      "ja": "",
+      "options": [
+        "Японский, который слышит в магазине",
+        "Английский сотрудника кассы",
+        "Оба языка понимает одинаково хорошо"
+      ],
+      "answers": [
+        "Японский, который слышит в магазине"
+      ],
+      "explanation": "少し分かります относится к японскому. Английский кассира он понимает плохо, о чём говорит あまり分かりません.",
+      "audio": {
+        "file": "recovery-listen-minna-preference-register.mp3",
+        "durationMs": 5952,
+        "sha256": "0869bccebad32bed126bd7dfce260e4711bec2601f9a6f045d79fbc19e8d20fe",
+        "transcript": "この店の日本語は少し分かります。でも、レジの人の英語はあまり分かりません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-presence-and-location",
+      "skillId": "listening",
+      "id": "listen-minna-location-station",
+      "kind": "choice",
+      "prompt": "Где стоит автомат с билетами?",
+      "ja": "",
+      "options": [
+        "Рядом с магазинчиком",
+        "Внутри магазинчика",
+        "Слева от входа на станцию"
+      ],
+      "answers": [
+        "Рядом с магазинчиком"
+      ],
+      "explanation": "その店のとなり означает «рядом с этим магазином». 入口の右 указывает положение магазина.",
+      "audio": {
+        "file": "recovery-listen-minna-location-station.mp3",
+        "durationMs": 6560,
+        "sha256": "51f8cd47166f2440a1413c46cba6985c4c5286bd6c9d498a272926db55984c2b",
+        "transcript": "駅の入口の右に小さい店があります。切符の機械は、その店のとなりにあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-presence-and-location",
+      "skillId": "listening",
+      "id": "listen-minna-location-hall",
+      "kind": "choice",
+      "prompt": "Где найти сотрудницу?",
+      "ja": "",
+      "options": [
+        "У входа",
+        "У окна",
+        "За магазином"
+      ],
+      "answers": [
+        "У окна"
+      ],
+      "explanation": "入口にはだれもいません сообщает, что у входа никого нет. Сотрудница находится перед окном, 窓の前.",
+      "audio": {
+        "file": "recovery-listen-minna-location-hall.mp3",
+        "durationMs": 5973,
+        "sha256": "760aeb612c6af373218fcd784fff9eddfe7de47e45cbade9436919879c119ef7",
+        "transcript": "入口にはだれもいません。店の人は窓の前にいます。赤いぼうしの人です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "skillId": "listening",
+      "id": "listen-minna-quantity-supplies",
+      "kind": "choice",
+      "prompt": "Что вместе с бумагой попросили принести?",
+      "ja": "",
+      "options": [
+        "Один карандаш и два ластика",
+        "Два карандаша и один ластик",
+        "Три карандаша и один ластик"
+      ],
+      "answers": [
+        "Два карандаша и один ластик"
+      ],
+      "explanation": "二本 относится к карандашам, 一つ — к ластику. 三枚 называют количество листов бумаги.",
+      "audio": {
+        "file": "recovery-listen-minna-quantity-supplies.mp3",
+        "durationMs": 6101,
+        "sha256": "b3195817dce739c18a757dfa62506fd5b0598b4b33eeeab96769c4e4a2995c7c",
+        "transcript": "紙は三枚でいいです。長いえんぴつを二本と、消しゴムを一つ持ってきてください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "skillId": "listening",
+      "id": "listen-minna-quantity-repair",
+      "kind": "choice",
+      "prompt": "В какое время начнут ремонт и сколько он займёт?",
+      "ja": "",
+      "options": [
+        "В два часа дня, восемь часов",
+        "В восемь утра, один час",
+        "В восемь утра, два часа"
+      ],
+      "answers": [
+        "В восемь утра, два часа"
+      ],
+      "explanation": "朝八時に указывает начало в восемь утра, а 二時間 означает длительность в два часа.",
+      "audio": {
+        "file": "recovery-listen-minna-quantity-repair.mp3",
+        "durationMs": 4555,
+        "sha256": "f2a22e5a704d9905e641541a6233412ce7279cb9138ed3b16612d9b67739e166",
+        "transcript": "水道の工事は朝八時に始まります。二時間かかります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-past-descriptions-and-comparison",
+      "skillId": "listening",
+      "id": "listen-minna-comparison-trip",
+      "kind": "choice",
+      "prompt": "Какими были первое утро и вечер поездки?",
+      "ja": "",
+      "options": [
+        "Утром шёл дождь, вечером было тепло",
+        "И утром, и вечером было тепло",
+        "Утром было тепло, вечером похолодало и пошёл дождь"
+      ],
+      "answers": [
+        "Утром было тепло, вечером похолодало и пошёл дождь"
+      ],
+      "explanation": "あたたかかったです сообщает, что утром было тепло. Вечером об этом же свойстве говорят в отрицательной форме, а 雨でした сообщает о дожде.",
+      "audio": {
+        "file": "recovery-listen-minna-comparison-trip.mp3",
+        "durationMs": 7061,
+        "sha256": "41a252bb5914c28996f20f06e14eefd7d504dfb7d50e856f59156a465baece4f",
+        "transcript": "一日目の朝はいい天気でした。あたたかかったです。夜はあたたかくなかったです。雨でした。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-past-descriptions-and-comparison",
+      "skillId": "listening",
+      "id": "listen-minna-comparison-backpacks",
+      "kind": "choice",
+      "prompt": "Какой рюкзак легче?",
+      "ja": "",
+      "options": [
+        "Белый",
+        "Чёрный",
+        "Они одинаково лёгкие"
+      ],
+      "answers": [
+        "Белый"
+      ],
+      "explanation": "В первой фразе белый рюкзак назван более лёгким. Во второй сравнивают цены и говорят, что чёрный дешевле.",
+      "audio": {
+        "file": "recovery-listen-minna-comparison-backpacks.mp3",
+        "durationMs": 6411,
+        "sha256": "327e1047da9e9eb81f4783b43a9aa08090289bbe24d43f808bf602992561131f",
+        "transcript": "黒いリュックより、白いリュックのほうが軽いです。でも、黒いリュックのほうが安いです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    }
+  ],
+  "blocks": [
+    {
+      "id": "practice-minna-listen-means",
+      "topicId": "n5-means-and-giving",
+      "skillId": "listening",
+      "title": "Услышать, как сделали дело и кому передали вещь",
+      "explanation": "Прислушайтесь к частицам после названия средства или имени человека. 日本語で указывает язык. С あげます частица に указывает получателя, а с もらいます частица から указывает, от кого получили вещь. С もう дело уже сделано, с まだです — пока нет.",
+      "example": {
+        "ja": "紙に名前を書きました。電話はまだです。",
+        "ru": "Имя уже записали на бумаге, а звонок ещё впереди."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-means-exercise",
+        "kind": "choice",
+        "prompt": "Что ещё предстоит сделать?",
+        "ja": "",
+        "options": [
+          "Позвонить в ресторан",
+          "Забронировать столик",
+          "Отправить всем письмо"
+        ],
+        "answers": [
+          "Отправить всем письмо"
+        ],
+        "explanation": "По телефону уже забронировали столик. Сообщение всем ещё не отправили, о чём говорит まだです.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-means-exercise.mp3",
+          "durationMs": 6871,
+          "sha256": "195e1cef31a5c2ab953c04465f1b63742273f863acb112acf5b3aee3a605c44e",
+          "transcript": "レストランにもう電話しましたか。 はい、電話でよやくしました。でも、みんなにメールを送るのはまだです。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-adjective",
+      "topicId": "n5-adjective-description",
+      "skillId": "listening",
+      "title": "Распознать свойства по утвердительной и отрицательной форме",
+      "explanation": "В утвердительном сказуемом у い-прилагательного сохраняется い, а в отрицании звучит くない. У な-прилагательного в сказуемом звучит です или ではありません. Перед существительным な-прилагательное получает な, например きれいな.",
+      "example": {
+        "ja": "新しい店です。でも、便利ではありません。",
+        "ru": "Это новый магазин, но он неудобный."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-adjective-exercise",
+        "kind": "choice",
+        "prompt": "Какой зонт собеседники выбрали в итоге?",
+        "ja": "",
+        "options": [
+          "Большой зонт",
+          "Маленький зонт",
+          "Никакой зонт не подошёл"
+        ],
+        "answers": [
+          "Большой зонт"
+        ],
+        "explanation": "小さいかさは便利 описывает достоинство маленького зонта. Окончательный выбор звучит после 今日は, это большой зонт.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-adjective-exercise.mp3",
+          "durationMs": 5975,
+          "sha256": "a7a62df15488fcbb46f7a273ed090649d168e302714e93ff085f3ae6b347878d",
+          "transcript": "小さいかさがいいですか。 いいえ、小さいかさは便利ですが、今日は大きいかさがいいです。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-preference",
+      "topicId": "n5-preferences-understanding-and-reasons",
+      "skillId": "listening",
+      "title": "Услышать предпочтение, степень понимания и причину",
+      "explanation": "С が перед 好き или 分かります называют то, что нравится или понятно. 少し означает, что человек понимает немного, а あまり с отрицанием — что понимает плохо. Причину слушайте перед から.",
+      "example": {
+        "ja": "にぎやかな所があまり好きじゃありませんから、庭で休みます。",
+        "ru": "Я не очень люблю шумные места, поэтому отдохну в саду."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-preference-exercise",
+        "kind": "choice",
+        "prompt": "Почему посетитель выбирает короткую экскурсию?",
+        "ja": "",
+        "options": [
+          "Ему не нравятся экскурсии",
+          "У него сегодня мало времени",
+          "Длинная экскурсия уже закончилась"
+        ],
+        "answers": [
+          "У него сегодня мало времени"
+        ],
+        "explanation": "時間があまりありません стоит перед から и объясняет выбор. Сегодня у посетителя мало времени.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-preference-exercise.mp3",
+          "durationMs": 7586,
+          "sha256": "1c858d4acbe3df1c2c571f64f4cf57077d48c7d994432045151c1002533f436f",
+          "transcript": "長いコースと短いコースがあります。どちらにしますか。 今日は時間があまりありませんから、短いコースにします。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-location",
+      "topicId": "n5-presence-and-location",
+      "skillId": "listening",
+      "title": "Найти человека или вещь по ориентирам",
+      "explanation": "Услышав に, обратите внимание на место перед этой частицей. あります обычно относится к предмету, а います — к человеку или животному. Ориентир часто соединяют через の со словами 右, 後ろ или となり.",
+      "example": {
+        "ja": "店のとなりに公園があります。公園の入口に人がいます。",
+        "ru": "Рядом с магазином есть парк. У входа в парк стоит человек."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-location-exercise",
+        "kind": "choice",
+        "prompt": "Где находится велосипед?",
+        "ja": "",
+        "options": [
+          "Перед домом",
+          "В доме",
+          "За машиной"
+        ],
+        "answers": [
+          "За машиной"
+        ],
+        "explanation": "Собеседник отрицает, что велосипед перед домом. 車の後ろにあります сообщает, что он за машиной.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-location-exercise.mp3",
+          "durationMs": 6007,
+          "sha256": "5c993ac57150abebd0d71713ae69d81240532e5a9df3989c0946082ac93f67a8",
+          "transcript": "自転車は家の前にありますか。 いいえ、家の前にはありません。車の後ろにあります。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-quantity",
+      "topicId": "n5-quantity-duration-frequency",
+      "skillId": "listening",
+      "title": "Различить на слух количество, время и частоту",
+      "explanation": "Сначала определите, что стоит рядом с числом. 枚 относится к плоским предметам, 本 — к длинным предметам или бутылкам. ～時に указывает время по часам, ～時間 — длительность, а 一週間に二回 означает два раза за неделю.",
+      "example": {
+        "ja": "六時に始めます。一時間練習します。",
+        "ru": "Начинаем в шесть часов и занимаемся один час."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-quantity-exercise",
+        "kind": "choice",
+        "prompt": "Сколько раз за неделю и как долго за один раз говорящий плавает?",
+        "ja": "",
+        "options": [
+          "Три раза в неделю по тридцать минут",
+          "Раз в неделю на три часа",
+          "Три раза в месяц по тридцать минут"
+        ],
+        "answers": [
+          "Три раза в неделю по тридцать минут"
+        ],
+        "explanation": "一週間に三回 задаёт частоту за неделю. 一回に三十分 означает тридцать минут за один визит.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-quantity-exercise.mp3",
+          "durationMs": 4821,
+          "sha256": "67baef58ace3448ba509081c5a34ab4f5ec7093013779d6a2f5f44f24ffffed7",
+          "transcript": "一週間に三回プールへ行きます。一回に三十分泳ぎます。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-comparison",
+      "topicId": "n5-past-descriptions-and-comparison",
+      "skillId": "listening",
+      "title": "Понять, что было раньше и что с чем сравнивают",
+      "explanation": "Подсказки о прошлом слышны в ～でした, ～かったです и отрицательных формах. В сравнении より отмечает исходный вариант. のほうが указывает на то, о чьём свойстве говорят, а でいちばん выделяет первый вариант в названной группе.",
+      "example": {
+        "ja": "先月のバスは安かったです。今月のバスのほうが高いです。",
+        "ru": "В прошлом месяце автобус был дешёвым. В этом месяце он дороже."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-comparison-exercise",
+        "kind": "choice",
+        "prompt": "Какой суп говорящему понравился больше всего?",
+        "ja": "",
+        "options": [
+          "Овощной",
+          "Рыбный",
+          "Оба одинаково понравились"
+        ],
+        "answers": [
+          "Рыбный"
+        ],
+        "explanation": "Слова 三つの中でいちばん выделяют лучший из трёх. Говорящий называет рыбный суп, хотя овощной тоже был вкусным.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-comparison-exercise.mp3",
+          "durationMs": 9205,
+          "sha256": "c879f457000bd190730d8076669a5b723ff403225e0f2275f07ee355d1ffad1d",
+          "transcript": "きのう、三つのスープを飲みました。野菜のスープもおいしかったですが、三つの中でいちばんおいしかったのは、魚のスープでした。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    }
+  ]
+}

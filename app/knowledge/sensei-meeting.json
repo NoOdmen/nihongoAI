@@ -1,0 +1,97 @@
+{
+  "id": "station-meeting",
+  "version": "sensei-meeting-v1",
+  "title": "Встреча у станции",
+  "steps": [
+    {
+      "id": "meeting-place",
+      "line": {
+        "ja": "待ち合わせ場所は、駅の前と東口のどちらがいいですか。",
+        "ru": "Где лучше встретиться — перед станцией или у восточного выхода?",
+        "audio": {
+          "file": "sensei-meeting-place.mp3",
+          "durationMs": 4299,
+          "transcript": "待ち合わせ場所は、駅の前と東口のどちらがいいですか。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "774e146d50fed5c9fe32b087597d12ecd2ba35a34b7481c8a9820e129cf49f8b"
+        },
+        "alternateAudio": {
+          "file": "sensei-meeting-voice-alternate-place.mp3",
+          "durationMs": 3541,
+          "transcript": "待ち合わせ場所は、駅の前と東口のどちらがいいですか。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "841c2caa6959ce3b395452e2d7c2d060174ae0821a5618240c210a913b09bf68"
+        }
+      },
+      "instruction": "Выбери одно место встречи и ответь по-японски.",
+      "hint": "Назови место перед станцией или восточный выход. Можно коротко обозначить выбор.",
+      "explanation": "駅の前 означает «перед станцией», 東口 — «восточный выход». Частица で указывает место встречи."
+    },
+    {
+      "id": "meeting-time",
+      "line": {
+        "ja": "午後三時、四時、五時のうち、何時がいいですか。",
+        "ru": "Какое время удобнее — три, четыре или пять часов дня?",
+        "audio": {
+          "file": "sensei-meeting-time.mp3",
+          "durationMs": 4096,
+          "transcript": "午後三時、四時、五時のうち、何時がいいですか。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "fc2bfb31e43de156f59a8c987965b78578fb8d0ae21c89826cb35c78f8d8dead"
+        },
+        "alternateAudio": {
+          "file": "sensei-meeting-voice-alternate-time.mp3",
+          "durationMs": 3381,
+          "transcript": "午後三時、四時、五時のうち、何時がいいですか。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "02c36b10b00cba75dccf35b0dbab14e7675c609dfb0bee8b8fbdb051708684c4"
+        }
+      },
+      "instruction": "Выбери три, четыре или пять часов дня и ответь по-японски.",
+      "hint": "Используй выбранный час. В этом разговоре речь о времени после полудня.",
+      "explanation": "午後 означает «после полудня». К выбранному часу можно добавить に, когда говоришь, во сколько состоится встреча."
+    },
+    {
+      "id": "meeting-confirmation",
+      "line": {
+        "ja": "では、この場所と時間で大丈夫ですか。",
+        "ru": "Тогда это место и время подходят?",
+        "audio": {
+          "file": "sensei-meeting-confirmation.mp3",
+          "durationMs": 2965,
+          "transcript": "では、この場所と時間で大丈夫ですか。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "a316ae13bcd705c1a390ae85aca1789e0ac0ba5314bec54a8aa2cf8c53320862"
+        },
+        "alternateAudio": {
+          "file": "sensei-meeting-voice-alternate-confirmation.mp3",
+          "durationMs": 2560,
+          "transcript": "では、この場所と時間で大丈夫ですか。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "726b952222073fbd40865879067e38674c4b7c7618811b6b077435aef591bd87"
+        }
+      },
+      "instruction": "Подтверди встречу по-японски. Если меняешь место или время, подтверди обновлённый вариант.",
+      "hint": "Скажи, что договорённость подходит. Если передумал, сначала назови новую деталь.",
+      "explanation": "大丈夫です сообщает, что вариант подходит. Если условия изменились, назови новую деталь и скажи, что согласен на неё."
+    }
+  ],
+  "closing": {
+    "ja": "わかりました。楽しみにしています。",
+    "ru": "Договорились. Буду ждать встречи.",
+    "audio": {
+      "file": "sensei-meeting-closing.mp3",
+      "durationMs": 2421,
+      "transcript": "わかりました。楽しみにしています。",
+      "label": "Синтезированная озвучка: VOICEVOX Nemo",
+      "sha256": "273b841d3c42da91ec4ecec77f6a94af151fc0669125da1916b75758766fe5c2"
+    },
+    "alternateAudio": {
+      "file": "sensei-meeting-voice-alternate-closing.mp3",
+      "durationMs": 1995,
+      "transcript": "わかりました。楽しみにしています。",
+      "label": "Синтезированная озвучка: VOICEVOX Nemo",
+      "sha256": "efce38dfc3a8002c49cce77607927b3358188504e1adec5cad521ad709669091"
+    }
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "version": "recovery-glossary-v1",
+  "entries": [
+    {
+      "term": "延期する",
+      "reading": "えんきする",
+      "partOfSpeech": "Глагол на する",
+      "meaning": "Перенести событие на более позднюю дату.",
+      "definitionJa": "予定していた日や時間を、今の予定よりあとに変える。",
+      "aliases": [
+        "延期",
+        "えんき",
+        "перенести событие",
+        "перенести на более поздний срок",
+        "отложить"
+      ],
+      "form": {
+        "text": "延期します",
+        "reading": "えんきします"
+      },
+      "reference": {
+        "blockId": "practice-n4-reschedule",
+        "version": "recovery-practice-basics-v1",
+        "position": "/blocks/13/example/ja",
+        "exampleSha256": "a78a2197947d5d2558e0b403a485fdbe4456e00041959db0872d72bedef0fe9b"
+      },
+      "verificationUrl": "https://kotobank.jp/word/%E5%BB%B6%E6%9C%9F-447455"
+    },
+    {
+      "term": "遠慮する",
+      "reading": "えんりょする",
+      "partOfSpeech": "Глагол на する",
+      "meaning": "Воздерживаться от действия. ご遠慮ください — вежливая просьба этого не делать.",
+      "definitionJa": "人や状況に気をつかって行動を控える。案内の「ご遠慮ください」は、その行動を控えてほしいと丁寧に伝える。",
+      "aliases": [
+        "遠慮",
+        "えんりょ",
+        "воздержаться",
+        "просьба воздержаться"
+      ],
+      "form": {
+        "text": "ご遠慮ください",
+        "reading": "ごえんりょください"
+      },
+      "reference": {
+        "blockId": "practice-n4-notice-actions",
+        "version": "recovery-practice-basics-v1",
+        "position": "/blocks/15/example/ja",
+        "exampleSha256": "9f2d07d48f76f064aad44fbb73d0e090ede872b1639d6ecaf475ec2b7cbd7b2a"
+      },
+      "verificationUrl": "https://kotobank.jp/word/%E9%81%A0%E6%85%AE-38418"
+    },
+    {
+      "term": "工事中",
+      "reading": "こうじちゅう",
+      "partOfSpeech": "Именное выражение",
+      "meaning": "Идут строительные или ремонтные работы.",
+      "definitionJa": "建物や道路などを作ったり直したりしているところ。",
+      "aliases": [
+        "идут работы",
+        "идёт ремонт",
+        "строительные работы",
+        "ремонт дороги"
+      ],
+      "reference": {
+        "blockId": "practice-n4-story-cause",
+        "version": "recovery-practice-basics-v1",
+        "position": "/blocks/16/example/ja",
+        "exampleSha256": "fb60d8d4236b63f49d22d014d444371afd8a4e8d21a5e369210f48b35489b98d"
+      },
+      "verificationUrl": "https://kotobank.jp/word/%E5%B7%A5%E4%BA%8B%E4%B8%AD-11541"
+    },
+    {
+      "term": "立入禁止",
+      "reading": "たちいりきんし",
+      "partOfSpeech": "Выражение на знаках",
+      "meaning": "Вход запрещён.",
+      "definitionJa": "その場所に入ってはいけないと伝える表示。",
+      "aliases": [
+        "立ち入り禁止",
+        "вход запрещён",
+        "вход запрещен",
+        "запрет входа"
+      ],
+      "reference": {
+        "blockId": "practice-n4-no-smoking-kanji",
+        "version": "recovery-practice-basics-v1",
+        "position": "/blocks/18/example/ja",
+        "exampleSha256": "0e5735bd5d89a19bac3f2c26c544b3abf44cf4e1e9264c52477d7f6c08902c67"
+      },
+      "verificationUrl": "https://ind.nihongodecarenavi.jp/sp/jpn/entry_4578.html"
+    },
+    {
+      "term": "予習",
+      "reading": "よしゅう",
+      "partOfSpeech": "Существительное",
+      "meaning": "Предварительная подготовка к уроку.",
+      "definitionJa": "授業の前に、あとで習う内容を勉強すること。",
+      "aliases": [
+        "предварительная подготовка",
+        "подготовка к уроку",
+        "подготовиться к уроку"
+      ],
+      "reference": {
+        "blockId": "practice-n3-cause-tone",
+        "version": "recovery-practice-basics-v1",
+        "position": "/blocks/21/example/ja",
+        "exampleSha256": "eebb24283361e875d6741d1afe7cc369224b1b2aff3cfcac980962f47387f751"
+      },
+      "verificationUrl": "https://kotobank.jp/word/%E4%BA%88%E7%BF%92-654293"
+    },
+    {
+      "term": "きっかけ",
+      "reading": "きっかけ",
+      "partOfSpeech": "Существительное",
+      "meaning": "Повод, событие, с которого началось действие или изменение.",
+      "definitionJa": "何かを始めたり変えたりするもとになった出来事。",
+      "aliases": [
+        "切っ掛け",
+        "切掛",
+        "повод",
+        "толчок",
+        "отправная точка"
+      ],
+      "reference": {
+        "blockId": "practice-n3-lexical-trigger",
+        "version": "recovery-practice-basics-v1",
+        "position": "/blocks/23/example/ja",
+        "exampleSha256": "54dd8c3fcdbce2e9feb864f20d143698d91e624aea5153b16a771082c4275903"
+      },
+      "verificationUrl": "https://kotobank.jp/word/%E5%88%87%E6%8E%9B-2027888"
+    },
+    {
+      "term": "承知する",
+      "reading": "しょうちする",
+      "partOfSpeech": "Глагол на する",
+      "meaning": "Понять и принять к сведению. 承知しました в деловой реплике подтверждает понимание.",
+      "definitionJa": "相手の話や連絡を理解する。仕事などで、内容が分かったと丁寧に伝えるときにも使う。",
+      "aliases": [
+        "承知",
+        "しょうち",
+        "принять к сведению",
+        "понял вас",
+        "поняла вас"
+      ],
+      "form": {
+        "text": "承知しました",
+        "reading": "しょうちしました"
+      },
+      "reference": {
+        "blockId": "practice-n3-business-acknowledgement",
+        "version": "recovery-practice-basics-v1",
+        "position": "/blocks/24/example/ja",
+        "exampleSha256": "2242c036ae7dceb17bb14836beec7dfb35aca7dedb156efd981fc306be42b878"
+      },
+      "verificationUrl": "https://kotobank.jp/word/%E6%89%BF%E7%9F%A5-532501"
+    },
+    {
+      "term": "引き継ぐ",
+      "reading": "ひきつぐ",
+      "partOfSpeech": "Глагол I группы",
+      "meaning": "Принять дела от предыдущего сотрудника или передать их следующему. Направление задаёт контекст.",
+      "definitionJa": "前の担当者から仕事や役割を受け取って続ける。または、次の担当者にその仕事を渡す。",
+      "aliases": [
+        "引継ぐ",
+        "принять дела",
+        "передать дела",
+        "передача дел"
+      ],
+      "form": {
+        "text": "引き継ぎます",
+        "reading": "ひきつぎます"
+      },
+      "reference": {
+        "blockId": "practice-n3-handover-reading",
+        "version": "recovery-practice-basics-v1",
+        "position": "/blocks/27/example/ja",
+        "exampleSha256": "073ac038263861efe60cb744e0c3299d42d68683dcfe9483289476bbd8165805"
+      },
+      "verificationUrl": "https://kotobank.jp/jazhword/%E5%BC%95%E3%81%8D%E7%B6%99%E3%81%90"
+    }
+  ]
+}

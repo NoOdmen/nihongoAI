@@ -1,0 +1,1062 @@
+{
+  "formatVersion": 1,
+  "courseVersion": "starter-v1",
+  "levels": [
+    { "id": "N5", "title": "Повседневные действия" },
+    { "id": "N4", "title": "Планы и просьбы" },
+    { "id": "N3", "title": "Связное общение" },
+    { "id": "N2", "title": "Понимание аргументов и инструкций" },
+    { "id": "N1", "title": "Развёрнутые тексты и речь" }
+  ],
+  "topics": [
+    {
+      "id": "introductions",
+      "level": "N5",
+      "title": "Знакомство",
+      "lessonId": "introductions",
+      "prerequisites": [],
+      "skills": [
+        { "id": "grammar", "exerciseIds": ["diagnostic-introductions", "introductions-topic", "introductions-affirmative", "introductions-question"] },
+        { "id": "vocabulary", "exerciseIds": ["introductions-affirmative"] },
+        { "id": "kana", "exerciseIds": ["introductions-topic"] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-nominal-identity",
+      "level": "N5",
+      "title": "Знакомство и именные формы",
+      "lessonId": null,
+      "prerequisites": ["introductions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-reference-and-possession",
+      "level": "N5",
+      "title": "Предметы и принадлежность",
+      "lessonId": null,
+      "prerequisites": ["introductions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-place-origin-and-price",
+      "level": "N5",
+      "title": "Место, происхождение и цена",
+      "lessonId": null,
+      "prerequisites": ["n5-reference-and-possession"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "cafe-order",
+      "level": "N5",
+      "title": "Заказ в кафе",
+      "lessonId": "cafe-order",
+      "prerequisites": ["introductions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": ["diagnostic-cafe-order", "cafe-order-object", "cafe-order-request", "cafe-order-water"] },
+        { "id": "vocabulary", "exerciseIds": ["cafe-order-request"] },
+        { "id": "kana", "exerciseIds": ["cafe-order-request"] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": ["cafe-order-water"] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "meeting-plans",
+      "level": "N5",
+      "title": "Время и место встречи",
+      "lessonId": "meeting-plans",
+      "prerequisites": ["cafe-order"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": ["diagnostic-meeting-plans", "meeting-plans-time", "meeting-plans-place", "meeting-plans-combine"] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kana", "exerciseIds": [] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-kana-and-input",
+      "level": "N5",
+      "title": "Хирагана, катакана и японский ввод",
+      "lessonId": null,
+      "prerequisites": [],
+      "skills": [
+        { "id": "kana", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-daily-actions",
+      "level": "N5",
+      "title": "Повседневные действия с ます, отрицание и прошедшее время",
+      "lessonId": null,
+      "prerequisites": ["meeting-plans"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kana", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-time-and-polite-verbs",
+      "level": "N5",
+      "title": "Часы работы и вежливые глагольные формы",
+      "lessonId": null,
+      "prerequisites": ["n5-daily-actions", "n5-menus-and-schedules"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-travel-and-companions",
+      "level": "N5",
+      "title": "Поездка, транспорт и спутник",
+      "lessonId": null,
+      "prerequisites": ["n5-time-and-polite-verbs", "n5-place-origin-and-price"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-actions-and-invitations",
+      "level": "N5",
+      "title": "Приглашение и место действия",
+      "lessonId": null,
+      "prerequisites": ["cafe-order", "n5-time-and-polite-verbs"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-means-and-giving",
+      "level": "N5",
+      "title": "Средство действия и передача предмета",
+      "lessonId": null,
+      "prerequisites": ["n5-daily-actions", "n5-reference-and-possession"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-adjective-description",
+      "level": "N5",
+      "title": "Описание предметов и мест",
+      "lessonId": null,
+      "prerequisites": ["n5-reference-and-possession"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-preferences-understanding-and-reasons",
+      "level": "N5",
+      "title": "Предпочтения, понимание и причина",
+      "lessonId": null,
+      "prerequisites": ["n5-nominal-identity", "n5-adjective-description"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-movement-and-existence",
+      "level": "N5",
+      "title": "Движение, существование людей и предметов, простые признаки",
+      "lessonId": null,
+      "prerequisites": ["n5-daily-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-presence-and-location",
+      "level": "N5",
+      "title": "Наличие и расположение",
+      "lessonId": null,
+      "prerequisites": ["n5-place-origin-and-price", "n5-movement-and-existence"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-menus-and-schedules",
+      "level": "N5",
+      "title": "Меню, цены, часы и расписания",
+      "lessonId": null,
+      "prerequisites": ["cafe-order", "meeting-plans"],
+      "skills": [
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kana", "exerciseIds": [] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-quantity-duration-frequency",
+      "level": "N5",
+      "title": "Количество, длительность и частота",
+      "lessonId": null,
+      "prerequisites": ["n5-menus-and-schedules", "n5-daily-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-past-descriptions-and-comparison",
+      "level": "N5",
+      "title": "Прошедшие описания и сравнение",
+      "lessonId": null,
+      "prerequisites": ["n5-adjective-description"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-wishes-and-purpose",
+      "level": "N5",
+      "title": "Желания и цель движения",
+      "lessonId": null,
+      "prerequisites": ["n5-nominal-identity", "n5-daily-actions", "n5-actions-and-invitations", "n5-travel-and-companions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-message-and-dialogue",
+      "level": "N5",
+      "title": "Заказ и договорённость по коротким репликам",
+      "lessonId": null,
+      "prerequisites": ["n5-movement-and-existence", "n5-menus-and-schedules"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-te-form-and-requests",
+      "level": "N4",
+      "title": "て-форма и просьбы",
+      "lessonId": null,
+      "prerequisites": ["n5-message-and-dialogue"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kana", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-permission-and-prohibition",
+      "level": "N4",
+      "title": "Разрешение и запрет",
+      "lessonId": null,
+      "prerequisites": ["n4-te-form-and-requests"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-plain-forms-and-plans",
+      "level": "N4",
+      "title": "Обычные формы и изменение планов",
+      "lessonId": null,
+      "prerequisites": ["n4-permission-and-prohibition"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-reasons-and-short-story",
+      "level": "N4",
+      "title": "Причина с から／ので и короткий рассказ о событии",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-forms-and-plans"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-requests-help-and-actions",
+      "level": "N4",
+      "title": "Просьба, помощь и действие сейчас",
+      "lessonId": null,
+      "prerequisites": ["n5-time-and-polite-verbs", "n5-actions-and-invitations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-permission-and-state",
+      "level": "N4",
+      "title": "Разрешение, запрет и состояние",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-sequences-and-descriptions",
+      "level": "N4",
+      "title": "Порядок действий и описание признаков",
+      "lessonId": null,
+      "prerequisites": ["n5-adjective-description", "n4-requests-help-and-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-negative-requests-and-obligations",
+      "level": "N4",
+      "title": "Отрицательная просьба и обязанность",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions", "n4-permission-and-state"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-abilities-and-hobbies",
+      "level": "N4",
+      "title": "Умения, увлечения и действия до события",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions", "n4-negative-requests-and-obligations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-experience-and-changes",
+      "level": "N4",
+      "title": "Опыт, примеры занятий и изменения",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions", "n4-abilities-and-hobbies"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-plain-conversation",
+      "level": "N4",
+      "title": "Обычные формы в разговоре",
+      "lessonId": null,
+      "prerequisites": ["n4-experience-and-changes", "n4-negative-requests-and-obligations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-opinions-and-quotes",
+      "level": "N4",
+      "title": "Мнение, чужая реплика и подтверждение",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-noun-modifiers",
+      "level": "N4",
+      "title": "Как уточнить, о ком или о чём идёт речь",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-opinions-and-quotes"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-time-and-results",
+      "level": "N4",
+      "title": "Когда происходит действие и что за ним следует",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-sequences-and-descriptions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-favors-and-gifts",
+      "level": "N4",
+      "title": "Кто кому помог и кто получил подарок",
+      "lessonId": null,
+      "prerequisites": ["n5-means-and-giving", "n4-requests-help-and-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-conditional-plans",
+      "level": "N4",
+      "title": "Как меняется план при условии",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-time-and-results"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-explanations-and-help",
+      "level": "N4",
+      "title": "Обстоятельства и вежливая просьба о помощи",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-favors-and-gifts", "n4-conditional-plans"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-potential-and-perception",
+      "level": "N4",
+      "title": "Умение, восприятие и появление объекта",
+      "lessonId": null,
+      "prerequisites": ["n4-abilities-and-hobbies", "n5-presence-and-location"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-habits-and-reasons",
+      "level": "N4",
+      "title": "Одновременные действия, привычки и причины",
+      "lessonId": null,
+      "prerequisites": ["n4-sequences-and-descriptions", "n5-quantity-duration-frequency", "n5-preferences-understanding-and-reasons"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-resulting-states-and-mishaps",
+      "level": "N4",
+      "title": "Состояние после изменения, завершение и досадный результат",
+      "lessonId": null,
+      "prerequisites": ["n4-experience-and-changes", "n4-habits-and-reasons"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-preparations-and-arrangements",
+      "level": "N4",
+      "title": "Что уже подготовлено и что сделать заранее",
+      "lessonId": null,
+      "prerequisites": ["n4-resulting-states-and-mishaps", "n5-presence-and-location"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-intentions-and-schedules",
+      "level": "N4",
+      "title": "Совместное предложение, намерение и график",
+      "lessonId": null,
+      "prerequisites": ["n5-actions-and-invitations", "n4-opinions-and-quotes", "n4-preparations-and-arrangements"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-advice-and-probability",
+      "level": "N4",
+      "title": "Совет, прогноз и возможность",
+      "lessonId": null,
+      "prerequisites": ["n4-opinions-and-quotes", "n4-negative-requests-and-obligations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-signs-and-messages",
+      "level": "N4",
+      "title": "Команды, запреты и передача сообщений",
+      "lessonId": null,
+      "prerequisites": ["n4-permission-and-state", "n4-opinions-and-quotes"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-instructions-and-order",
+      "level": "N4",
+      "title": "Инструкции по образцу и порядок действий",
+      "lessonId": null,
+      "prerequisites": ["n4-signs-and-messages", "n4-time-and-results", "n4-negative-requests-and-obligations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-conditions-and-advice",
+      "level": "N4",
+      "title": "Условия и совет",
+      "lessonId": null,
+      "prerequisites": ["n4-conditional-plans", "n4-advice-and-probability"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-goals-and-efforts",
+      "level": "N4",
+      "title": "Цели, новые умения и усилия",
+      "lessonId": null,
+      "prerequisites": ["n4-potential-and-perception", "n4-habits-and-reasons"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-passive-events",
+      "level": "N4",
+      "title": "Пассив и участники события",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-favors-and-gifts"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-actions-as-topics",
+      "level": "N4",
+      "title": "Действие как тема высказывания",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n5-preferences-understanding-and-reasons", "n4-resulting-states-and-mishaps"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-causes-and-reactions",
+      "level": "N4",
+      "title": "Причины, последствия и реакции",
+      "lessonId": null,
+      "prerequisites": ["n4-sequences-and-descriptions", "n4-plain-conversation", "n5-means-and-giving"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-indirect-questions-and-trials",
+      "level": "N4",
+      "title": "Косвенные вопросы и проба действия",
+      "lessonId": null,
+      "prerequisites": ["n4-opinions-and-quotes", "n4-permission-and-state"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-polite-gifts-and-help",
+      "level": "N4",
+      "title": "Подарки, помощь и вежливые просьбы",
+      "lessonId": null,
+      "prerequisites": ["n4-favors-and-gifts", "n4-explanations-and-help"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-purpose-and-use",
+      "level": "N4",
+      "title": "Цель, назначение и затраты",
+      "lessonId": null,
+      "prerequisites": ["n4-goals-and-efforts", "n4-actions-as-topics", "n5-quantity-duration-frequency"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-appearances-and-returns",
+      "level": "N4",
+      "title": "Прогноз, впечатление и короткая отлучка",
+      "lessonId": null,
+      "prerequisites": ["n4-advice-and-probability", "n4-sequences-and-descriptions", "n5-travel-and-companions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-excess-ease-and-change",
+      "level": "N4",
+      "title": "Избыточность, удобство и изменение свойств",
+      "lessonId": null,
+      "prerequisites": ["n5-adjective-description", "n4-experience-and-changes", "n4-requests-help-and-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-contingencies-and-setbacks",
+      "level": "N4",
+      "title": "Действие на случай сбоя и несбывшееся ожидание",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-conditions-and-advice", "n4-purpose-and-use"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-stages-and-expectations",
+      "level": "N4",
+      "title": "Стадии действия, недавность и ожидания",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-advice-and-probability", "n4-appearances-and-returns"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-reports-and-clues",
+      "level": "N4",
+      "title": "Сообщения и выводы по признакам",
+      "lessonId": null,
+      "prerequisites": ["n4-opinions-and-quotes", "n4-signs-and-messages", "n4-appearances-and-returns"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-instructions-and-permission",
+      "level": "N4",
+      "title": "Понимание поручений и разрешений",
+      "lessonId": null,
+      "prerequisites": ["n4-permission-and-state", "n4-passive-events"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-respectful-actions",
+      "level": "N4",
+      "title": "Понимание уважительных реплик",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions", "n4-polite-gifts-and-help", "n4-instructions-and-permission"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-humble-messages",
+      "level": "N4",
+      "title": "Понимание вежливых сообщений о своих действиях",
+      "lessonId": null,
+      "prerequisites": ["n4-respectful-actions", "n4-polite-gifts-and-help", "n5-travel-and-companions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n3-cause-and-result",
+      "level": "N3",
+      "title": "Связки причины и результата",
+      "lessonId": null,
+      "prerequisites": ["n4-reasons-and-short-story"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n3-conditions-and-assumptions",
+      "level": "N3",
+      "title": "Условия и предположения",
+      "lessonId": null,
+      "prerequisites": ["n3-cause-and-result"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n3-reported-speech",
+      "level": "N3",
+      "title": "Передача слов и последовательности событий",
+      "lessonId": null,
+      "prerequisites": ["n3-conditions-and-assumptions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n3-study-and-work-registers",
+      "level": "N3",
+      "title": "Регистры в учебных и рабочих ситуациях",
+      "lessonId": null,
+      "prerequisites": ["n3-reported-speech"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n2-conditions-and-exceptions",
+      "level": "N2",
+      "title": "Условия и исключения в инструкциях",
+      "lessonId": null,
+      "prerequisites": ["n3-study-and-work-registers"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n2-concessions-and-contrasts",
+      "level": "N2",
+      "title": "Уступка и противопоставление",
+      "lessonId": null,
+      "prerequisites": ["n2-conditions-and-exceptions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n2-evaluation-and-formal-register",
+      "level": "N2",
+      "title": "Оттенки оценки и формальный регистр",
+      "lessonId": null,
+      "prerequisites": ["n2-concessions-and-contrasts"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n2-multiple-materials",
+      "level": "N2",
+      "title": "Сопоставление аргументов из нескольких материалов",
+      "lessonId": null,
+      "prerequisites": ["n2-evaluation-and-formal-register"],
+      "skills": [
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n1-argument-and-subtext",
+      "level": "N1",
+      "title": "Структура аргумента и подтекст статьи",
+      "lessonId": null,
+      "prerequisites": ["n2-multiple-materials"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n1-abstract-vocabulary-and-style",
+      "level": "N1",
+      "title": "Отвлечённая лексика и оттенки формального стиля",
+      "lessonId": null,
+      "prerequisites": ["n1-argument-and-subtext"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "kana", "exerciseIds": [] },
+        { "id": "kanji", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n1-lectures-and-discussions",
+      "level": "N1",
+      "title": "Лекции и дискуссии в естественном темпе",
+      "lessonId": null,
+      "prerequisites": ["n1-abstract-vocabulary-and-style"],
+      "skills": [
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n1-source-synthesis",
+      "level": "N1",
+      "title": "Синтез нескольких источников и самостоятельный ответ",
+      "lessonId": null,
+      "prerequisites": ["n1-lectures-and-discussions"],
+      "skills": [
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    }
+  ]
+}

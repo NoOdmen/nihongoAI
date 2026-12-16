@@ -1,0 +1,442 @@
+{
+  "version": "recovery-minna-13-15-listening-v1",
+  "questions": [
+    {
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "listening",
+      "id": "listen-minna-wishes-clock",
+      "kind": "choice",
+      "prompt": "Что говорящий хотел бы иметь?",
+      "ja": "",
+      "options": [
+        "Часы",
+        "Тетрадь",
+        "Ручку"
+      ],
+      "answers": [
+        "Часы"
+      ],
+      "explanation": "小さい時計がほしいです означает, что говорящий хочет небольшие часы. Тетрадь и ручка уже лежат на столе.",
+      "audio": {
+        "file": "recovery-listen-minna-wishes-clock.mp3",
+        "transcript": "机の上にノートとペンがあります。でも、時計がありません。小さい時計がほしいです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "2a9e974758a39898c89cf448d931694f915cc45334acbe61b05172e2521d708b",
+        "durationMs": 6421
+      }
+    },
+    {
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "listening",
+      "id": "listen-minna-wishes-seaside",
+      "kind": "choice",
+      "prompt": "Что говорящий хочет сделать в субботу?",
+      "ja": "",
+      "options": [
+        "Отдохнуть дома",
+        "Поплавать в море",
+        "Половить рыбу в реке"
+      ],
+      "answers": [
+        "Поплавать в море"
+      ],
+      "explanation": "土曜日は海で泳ぎたいです означает, что говорящий хочет поплавать в море в субботу. Рыбалка запланирована на воскресенье.",
+      "audio": {
+        "file": "recovery-listen-minna-wishes-seaside.mp3",
+        "transcript": "土曜日は海で泳ぎたいです。日曜日は川で釣りをします。午後はうちで休みます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "b53dabbe527811b7539ca07994aa991779f2aa175f6e814cd5d1202c85a3c5cc",
+        "durationMs": 5099
+      }
+    },
+    {
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "listening",
+      "id": "listen-minna-purpose-envelope",
+      "kind": "choice",
+      "prompt": "Зачем говорящий пойдёт в магазин у станции?",
+      "ja": "",
+      "options": [
+        "Отправить письмо",
+        "Купить марки",
+        "Купить конверт"
+      ],
+      "answers": [
+        "Купить конверт"
+      ],
+      "explanation": "封筒を買いに行きます указывает цель похода в магазин. Марки уже есть дома, а письмо говорящий отправит на почте.",
+      "audio": {
+        "file": "recovery-listen-minna-purpose-envelope.mp3",
+        "transcript": "切手はうちにあります。明日、駅の前の店へ封筒を買いに行きます。それから、郵便局で手紙を出します。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "2256dfd7c955420fc9638896a1a8a775c04cf87cb64351cb8d16bd17a757e73e",
+        "durationMs": 8160
+      }
+    },
+    {
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "listening",
+      "id": "listen-minna-purpose-park-walk",
+      "kind": "choice",
+      "prompt": "Куда и зачем говорящий пойдёт после обеда?",
+      "ja": "",
+      "options": [
+        "В парк прогуляться",
+        "В парк на праздник",
+        "Домой пообедать"
+      ],
+      "answers": [
+        "В парк прогуляться"
+      ],
+      "explanation": "公園へ обозначает, куда пойдёт говорящий, а 散歩に — зачем: прогуляться. Праздник будет завтра.",
+      "audio": {
+        "file": "recovery-listen-minna-purpose-park-walk.mp3",
+        "transcript": "昼はうちでご飯を食べます。午後は公園へ散歩に行きます。お祭りは明日です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "489cb20862bb5699c3d8fd89d0620495c4a72f8f71eb94ad452d2de92d3d4fb6",
+        "durationMs": 4757
+      }
+    },
+    {
+      "topicId": "n4-requests-help-and-actions",
+      "skillId": "listening",
+      "id": "listen-minna-requests-climbing",
+      "kind": "choice",
+      "prompt": "Что нужно сделать участникам занятия по скалолазанию?",
+      "ja": "",
+      "options": [
+        "Подойти к красному мату и надеть обувь",
+        "Надеть обувь и подойти к синему мату",
+        "Надеть обувь и подойти к красному мату"
+      ],
+      "answers": [
+        "Надеть обувь и подойти к синему мату"
+      ],
+      "explanation": "В первой просьбе 靴をはいてください нужно надеть обувь. Затем инструктор просит подойти к синему мату. Детская группа занимается у красного мата.",
+      "audio": {
+        "file": "recovery-listen-minna-requests-climbing.mp3",
+        "transcript": "靴をはいてください。青いマットの横に来てください。子どものクラスは赤いマットの横です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "47fc477702f29c6a93f4f48b5ad226c6c16bde1a3e426ff6bbf7711a54007503",
+        "durationMs": 6251
+      }
+    },
+    {
+      "topicId": "n4-requests-help-and-actions",
+      "skillId": "listening",
+      "id": "listen-minna-requests-luggage-tag",
+      "kind": "choice",
+      "prompt": "Что сотрудник просит проверить у сумки?",
+      "ja": "",
+      "options": [
+        "Цвет",
+        "Имя на бирке",
+        "Номер"
+      ],
+      "answers": [
+        "Номер"
+      ],
+      "explanation": "番号を見てください — просьба посмотреть номер. Обе сумки чёрные.",
+      "audio": {
+        "file": "recovery-listen-minna-requests-luggage-tag.mp3",
+        "transcript": "黒いかばんが二つあります。かばんの番号を見てください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "f04aa4a8153d0f8d921eb8a13a2ce0f20083a6f57f9ac60b81c7ee1220d1b7dd",
+        "durationMs": 3275
+      }
+    },
+    {
+      "topicId": "n4-requests-help-and-actions",
+      "skillId": "listening",
+      "id": "listen-minna-requests-button",
+      "kind": "choice",
+      "prompt": "Что мастер предлагает сделать с юбкой?",
+      "ja": "",
+      "options": [
+        "Пришить новую пуговицу",
+        "Заменить молнию",
+        "Укоротить юбку"
+      ],
+      "answers": [
+        "Пришить новую пуговицу"
+      ],
+      "explanation": "ボタンをつけましょうか — предложение пришить пуговицу. О молнии мастер говорит, что она в порядке.",
+      "audio": {
+        "file": "recovery-listen-minna-requests-button.mp3",
+        "transcript": "スカートのボタンがありませんね。新しいボタンをつけましょうか。ファスナーは大丈夫です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "c4d389fda8c62ee0c232043644d20126523e4b67cbd9ab81951df18fa6d0c53d",
+        "durationMs": 6091
+      }
+    },
+    {
+      "topicId": "n4-requests-help-and-actions",
+      "skillId": "listening",
+      "id": "listen-minna-requests-zoo-tickets",
+      "kind": "choice",
+      "prompt": "Что отец говорящего делает прямо сейчас?",
+      "ja": "",
+      "options": [
+        "Ждёт у входа",
+        "Покупает билеты",
+        "Покупает сувениры"
+      ],
+      "answers": [
+        "Покупает билеты"
+      ],
+      "explanation": "チケットを買っています означает, что отец сейчас покупает билеты. Ждёт сам говорящий, а сувениры упомянуты на потом.",
+      "audio": {
+        "file": "recovery-listen-minna-requests-zoo-tickets.mp3",
+        "transcript": "動物園の入り口にいます。父は今、チケットを買っています。わたしはここで待っています。おみやげはあとで買います。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "f852582488eab868c25108d37d56da3b50a21f2427eb1cc1fe2867b240eb2be1",
+        "durationMs": 6741
+      }
+    },
+    {
+      "topicId": "n4-permission-and-state",
+      "skillId": "listening",
+      "id": "listen-minna-permission-garden-bench",
+      "kind": "choice",
+      "prompt": "Где в саду прямо разрешают пообедать?",
+      "ja": "",
+      "options": [
+        "Рядом со скамейкой у входа",
+        "На дорожке рядом с цветами",
+        "В глубине сада, у дальней скамейки"
+      ],
+      "answers": [
+        "В глубине сада, у дальней скамейки"
+      ],
+      "explanation": "庭の奥にベンチがあります указывает на скамейку в глубине сада. そこで отсылает к этому месту, а 食べてもいいです разрешает поесть там.",
+      "audio": {
+        "file": "recovery-listen-minna-permission-garden-bench.mp3",
+        "transcript": "庭の奥にベンチがあります。そこでお弁当を食べてもいいです。入り口の近くにもベンチがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "703300cf0cacec56c274fbd2fc75f4d6a9f42bd9c3d8d3b49d1565ebd54914c6",
+        "durationMs": 6880
+      }
+    },
+    {
+      "topicId": "n4-permission-and-state",
+      "skillId": "listening",
+      "id": "listen-minna-permission-lab-bottle",
+      "kind": "choice",
+      "prompt": "Что запрещено в комнате для опытов?",
+      "ja": "",
+      "options": [
+        "Трогать бутылку на столе",
+        "Заглядывать в тетрадь",
+        "Подходить к столу"
+      ],
+      "answers": [
+        "Трогать бутылку на столе"
+      ],
+      "explanation": "びんにさわってはいけません запрещает трогать бутылку. Заглядывать в тетрадь прямо разрешают.",
+      "audio": {
+        "file": "recovery-listen-minna-permission-lab-bottle.mp3",
+        "transcript": "この部屋で実験をします。机の上のびんにさわってはいけません。ノートは見てもいいです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "9f0d26aacc71daef48387a09f75daa8ff92f4c0565711782ed413acc8eafc9a5",
+        "durationMs": 4992
+      }
+    },
+    {
+      "topicId": "n4-permission-and-state",
+      "skillId": "listening",
+      "id": "listen-minna-state-mountain-name",
+      "kind": "choice",
+      "prompt": "Название чего знает говорящий?",
+      "ja": "",
+      "options": [
+        "Реки слева",
+        "Этой горы",
+        "Деревни вдалеке"
+      ],
+      "answers": [
+        "Этой горы"
+      ],
+      "explanation": "この山の名前は知っています сообщает, что название горы говорящему известно. Слова 知りません относятся к реке и деревне.",
+      "audio": {
+        "file": "recovery-listen-minna-state-mountain-name.mp3",
+        "transcript": "この山の名前は知っています。でも、左の川の名前は知りません。向こうの村の名前も知りません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "9cacf0d93e26506c31d4f050c03097d569b6667fde7b9c4e2c3f8c807e99fc22",
+        "durationMs": 7403
+      }
+    },
+    {
+      "topicId": "n4-permission-and-state",
+      "skillId": "listening",
+      "id": "listen-minna-state-workplace",
+      "kind": "choice",
+      "prompt": "Что известно об отце говорящего?",
+      "ja": "",
+      "options": [
+        "Он работает в больнице, а сегодня у него выходной",
+        "Он работает в компании и сегодня на работе",
+        "Он работает в компании, а сегодня у него выходной"
+      ],
+      "answers": [
+        "Он работает в компании, а сегодня у него выходной"
+      ],
+      "explanation": "会社で働いています называет постоянное место работы отца. 今日は父も母も休みです сообщает, что сегодня у обоих выходной.",
+      "audio": {
+        "file": "recovery-listen-minna-state-workplace.mp3",
+        "transcript": "父は会社で働いています。母は病院で働いています。今日は父も母も休みです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "e5d10bb3a9262916429cdfeb652a4486f1fc2ca7ec6d74ac53fafae9624da27d",
+        "durationMs": 5344
+      }
+    },
+    {
+      "topicId": "n5-actions-and-invitations",
+      "skillId": "listening",
+      "id": "listen-minna-entry-invitation-badminton",
+      "kind": "choice",
+      "prompt": "Во что говорящий приглашает сыграть в субботу?",
+      "ja": "",
+      "options": [
+        "В бадминтон",
+        "В теннис",
+        "В настольный теннис"
+      ],
+      "answers": [
+        "В бадминтон"
+      ],
+      "explanation": "バドミントンをしませんか — приглашение сыграть в бадминтон. Теннис упомянут на воскресенье.",
+      "audio": {
+        "file": "recovery-listen-minna-entry-invitation-badminton.mp3",
+        "transcript": "土曜日の午後、体育館でバドミントンをしませんか。テニスは日曜日です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "55a17194bc6692353b196ae6feab58f595f5fcc55380f8cdf6496ab04ef0fb40",
+        "durationMs": 5280
+      }
+    },
+    {
+      "topicId": "n5-actions-and-invitations",
+      "skillId": "listening",
+      "id": "listen-minna-entry-invitation-bakery",
+      "kind": "choice",
+      "prompt": "Что говорящий предлагает купить в пекарне?",
+      "ja": "",
+      "options": [
+        "Круассаны",
+        "Булочки с джемом",
+        "Сэндвичи"
+      ],
+      "answers": [
+        "Булочки с джемом"
+      ],
+      "explanation": "ジャムパンを買いましょう — предложение купить булочки с джемом. Сэндвичи говорящий купил вчера.",
+      "audio": {
+        "file": "recovery-listen-minna-entry-invitation-bakery.mp3",
+        "transcript": "きのう、サンドイッチを買いました。今日はパン屋でジャムパンを買いましょう。朝九時に駅で会いましょう。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "e4b8be02a78426cad9360846b1ecbe9780858bf2a85b7e410e577c903261b8af",
+        "durationMs": 5451
+      }
+    }
+  ],
+  "blocks": [
+    {
+      "id": "practice-minna-listen-wishes-and-purpose",
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "listening",
+      "title": "Услышать, чего хотят и зачем идут",
+      "explanation": "В конструкции с がほしいです говорящий называет вещь, которую хочет. Форма на ～たいです выражает желание что-то сделать. Для цели движения поставьте に после названия занятия или основы формы на ～ます, а затем добавьте глагол движения: 借りに行きます.",
+      "example": {
+        "ja": "日本語の辞書がほしいです。図書館へ辞書を借りに行きます。",
+        "ru": "Я хочу словарь японского языка. Пойду в библиотеку, чтобы взять там словарь."
+      },
+      "exercise": {
+        "id": "listen-minna-practice-wishes-and-purpose",
+        "kind": "choice",
+        "prompt": "Зачем говорящий пойдёт в ботанический сад?",
+        "ja": "",
+        "options": [
+          "Купить розы",
+          "Пообедать",
+          "Посмотреть на розы"
+        ],
+        "answers": [
+          "Посмотреть на розы"
+        ],
+        "explanation": "バラを見に行きます означает «пойду посмотреть на розы». Обед будет дома.",
+        "audio": {
+          "file": "recovery-listen-minna-practice-wishes-and-purpose.mp3",
+          "transcript": "午後、植物園へバラを見に行きます。カメラはかばんの中です。昼ご飯はうちで食べます。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "1d01c13b1a35f465b2b122390a6e8b7e9f597403a24a97c2219244deef533237",
+          "durationMs": 6677
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-requests-help-and-actions",
+      "topicId": "n4-requests-help-and-actions",
+      "skillId": "listening",
+      "title": "Распознать указание, предложение помощи и действие сейчас",
+      "explanation": "В просьбе с ～てください собеседник слышит, что ему нужно сделать. Вопрос на ～ましょうか предлагает действие со стороны говорящего. Если при ～ています звучит 今, речь может идти о действии в момент разговора.",
+      "example": {
+        "ja": "手を洗ってください。ここに来てください。タオルを出しましょうか。",
+        "ru": "Вымойте руки. Подойдите сюда. Достать вам полотенце?"
+      },
+      "exercise": {
+        "id": "listen-minna-practice-requests-help-and-actions",
+        "kind": "choice",
+        "prompt": "Что участникам занятия на лыжной базе нужно сделать сейчас?",
+        "ja": "",
+        "options": [
+          "Надеть перчатки и подождать снаружи",
+          "Вынести лыжи и подождать снаружи",
+          "Надеть перчатки и подождать здесь"
+        ],
+        "answers": [
+          "Надеть перчатки и подождать снаружи"
+        ],
+        "explanation": "手袋をしてください просит надеть перчатки, а 外で待ってください — ждать снаружи. Лыжи несёт инструктор.",
+        "audio": {
+          "file": "recovery-listen-minna-practice-requests-help-and-actions.mp3",
+          "transcript": "スキーのクラスはここです。手袋をしてください。外で待ってください。先生は今、スキーの板を運んでいます。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "e6d43e57191103aee9648aa8525de5ebd40b04817ce1c0db65d725d296e2f9b6",
+          "durationMs": 6560
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-permission-and-state",
+      "topicId": "n4-permission-and-state",
+      "skillId": "listening",
+      "title": "Различить разрешение, запрет и устойчивое состояние",
+      "explanation": "～てもいいです даёт разрешение, а ～てはいけません обозначает запрет. В формах 知っています и 住んでいます ～ています передаёт состояние: человек что-то знает или где-то живёт. 働いています с местом работы может сообщать о постоянном занятии.",
+      "example": {
+        "ja": "このうちには兄が住んでいます。庭に自転車を置いてもいいです。",
+        "ru": "В этом доме живёт мой старший брат. Велосипед можно оставить во дворе."
+      },
+      "exercise": {
+        "id": "listen-minna-practice-permission-and-state",
+        "kind": "choice",
+        "prompt": "Чем нельзя пользоваться на занятии по керамике?",
+        "ja": "",
+        "options": [
+          "Этими инструментами",
+          "Аппаратом у окна",
+          "Глиной"
+        ],
+        "answers": [
+          "Аппаратом у окна"
+        ],
+        "explanation": "機械を使ってはいけません запрещает пользоваться аппаратом. 窓の横 указывает, что он рядом с окном.",
+        "audio": {
+          "file": "recovery-listen-minna-practice-permission-and-state.mp3",
+          "transcript": "こちらの道具とねんどを使ってもいいです。でも、窓の横の機械を使ってはいけません。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "76ea7dc13e3f7d2b79d27674d614f47f00ccd6b36373e8ba9dba4381c4a0a594",
+          "durationMs": 6144
+        }
+      }
+    }
+  ]
+}

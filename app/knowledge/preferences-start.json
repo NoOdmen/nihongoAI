@@ -1,0 +1,660 @@
+{
+  "version": "preferences-start-v1",
+  "items": [
+    {
+      "id": "preferences-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "preference",
+      "kind": "choice",
+      "prompt": "Кадзу выбирает закуску на пикник. Какое предпочтение он назвал?",
+      "ja": "わたしはおにぎりが好きです。",
+      "options": [
+        "Ему нравятся рисовые шарики.",
+        "Ему не нравятся рисовые шарики.",
+        "Он спрашивает, нравятся ли они собеседнику."
+      ],
+      "answers": [
+        "Ему нравятся рисовые шарики."
+      ],
+      "explanation": "好きです сообщает о положительном предпочтении."
+    },
+    {
+      "id": "preferences-intro-02",
+      "section": "intro",
+      "skillId": "reading",
+      "focus": "understanding",
+      "kind": "choice",
+      "prompt": "Гость впервые читает памятку о зоопарке. Что он говорит о тексте?",
+      "ja": "この文は少し分かります。",
+      "options": [
+        "Он немного понимает этот текст.",
+        "Он совсем не понимает текст.",
+        "Он хорошо понимает каждое слово."
+      ],
+      "answers": [
+        "Он немного понимает этот текст."
+      ],
+      "explanation": "少し — немного."
+    },
+    {
+      "id": "preferences-intro-03",
+      "section": "intro",
+      "skillId": "reading",
+      "focus": "reason",
+      "kind": "choice",
+      "prompt": "Почему сотрудница идёт в парк?",
+      "ja": "今日は暖かいですから、公園へ行きます。",
+      "options": [
+        "В парке много деревьев.",
+        "Она идёт в парк.",
+        "Сегодня тепло."
+      ],
+      "answers": [
+        "Сегодня тепло."
+      ],
+      "explanation": "Перед から стоит обстоятельство, которое объясняет решение."
+    },
+    {
+      "id": "preferences-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "preference",
+      "kind": "choice",
+      "prompt": "На фестивале распределяют места в зале по музыкальным предпочтениям. Что говорит Нуи о джазе?",
+      "ja": "わたしはジャズがあまり好きじゃありません。",
+      "options": [
+        "Джаз нравится не очень.",
+        "Джаз очень нравится.",
+        "Джаз совершенно непонятен."
+      ],
+      "answers": [
+        "Джаз нравится не очень."
+      ],
+      "explanation": "あまり好きじゃありません передаёт сдержанное отрицание."
+    },
+    {
+      "id": "preferences-intro-05",
+      "section": "intro",
+      "skillId": "reading",
+      "focus": "understanding",
+      "kind": "choice",
+      "prompt": "Сотрудница музея смотрит на буклет. Что она не понимает?",
+      "ja": "この漢字の読み方は分かりません。",
+      "options": [
+        "Что такое музей.",
+        "Когда открывается музей.",
+        "Как читать этот кандзи."
+      ],
+      "answers": [
+        "Как читать этот кандзи."
+      ],
+      "explanation": "読み方 означает способ чтения. 分かりません — не понимаю."
+    },
+    {
+      "id": "preferences-intro-06",
+      "section": "intro",
+      "skillId": "reading",
+      "focus": "reason",
+      "kind": "choice",
+      "prompt": "Какой из фрагментов отвечает на вопрос «Почему сегодня не идёшь в кино?»",
+      "ja": "どうして今日は映画に行きませんか。",
+      "options": [
+        "今日は土曜日ですか。",
+        "今日は仕事ですから。",
+        "映画館はそこです。"
+      ],
+      "answers": [
+        "今日は仕事ですから。"
+      ],
+      "explanation": "仕事ですから сообщает причину. から может завершать короткий ответ."
+    },
+    {
+      "id": "preferences-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "preference",
+      "kind": "input",
+      "prompt": "Подставь частицу перед 好き, чтобы сказать «Моему старшему брату нравится удон». Введи только частицу.",
+      "ja": "兄はうどん＿＿好きです。",
+      "answers": [
+        "が"
+      ],
+      "explanation": "好き в модели урока выделяет любимый предмет через が."
+    },
+    {
+      "id": "preferences-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "preference",
+      "kind": "choice",
+      "prompt": "В кружке нужно вежливо спросить, нравятся ли собеседнику японские барабаны. Как закончить вопрос?",
+      "ja": "和太鼓（わだいこ）が＿＿。",
+      "options": [
+        "好きです",
+        "好きですか",
+        "好きじゃありません"
+      ],
+      "answers": [
+        "好きですか"
+      ],
+      "explanation": "Частица か обозначает вопрос о предпочтении."
+    },
+    {
+      "id": "preferences-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "preference",
+      "kind": "input",
+      "prompt": "В рассказе о зоопарке скажи, что зебры тебе очень нравятся. Употреби слово с приставкой 大 и добавь вежливую связку.",
+      "ja": "シマウマが＿＿。",
+      "answers": [
+        "大好きです",
+        "だいすきです"
+      ],
+      "explanation": "大好きです сильнее, чем 好きです."
+    },
+    {
+      "id": "preferences-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "preference",
+      "kind": "choice",
+      "prompt": "Сора отзывается о комиксах сдержанно. Какая связка означает «не очень нравятся»?",
+      "ja": "マンガが＿＿。",
+      "options": [
+        "あまり好きじゃありません",
+        "とても好きです",
+        "あまり好きです"
+      ],
+      "answers": [
+        "あまり好きじゃありません"
+      ],
+      "explanation": "Для этого смысла あまり сочетается с отрицанием 好きじゃありません."
+    },
+    {
+      "id": "preferences-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "preference",
+      "kind": "input",
+      "prompt": "Мидори не любит кокос. Впиши вежливое отрицание 好き без あまり.",
+      "ja": "ミドリさんはココナッツが＿＿。",
+      "answers": [
+        "好きではありません",
+        "すきではありません",
+        "好きじゃありません",
+        "すきじゃありません",
+        "好きではないです",
+        "好きじゃないです",
+        "すきではないです",
+        "すきじゃないです"
+      ],
+      "explanation": "Формы 好きではありません и 好きじゃありません отрицают предпочтение."
+    },
+    {
+      "id": "preferences-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "preference",
+      "kind": "choice",
+      "prompt": "Сообщи, что тебе нравится морская капуста комбу, без вопроса и без усиления. «Комбу» — 昆布（こんぶ）。",
+      "ja": "昆布が＿＿。",
+      "options": [
+        "好きですか",
+        "好きです",
+        "大好きです"
+      ],
+      "answers": [
+        "好きです"
+      ],
+      "explanation": "好きです — обычное утвердительное сообщение."
+    },
+    {
+      "id": "preferences-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "understanding",
+      "kind": "input",
+      "prompt": "Соедини «тайский язык» с 分かります частицей из модели урока. Введи частицу.",
+      "ja": "タイ語＿＿分かります。",
+      "answers": [
+        "が"
+      ],
+      "explanation": "タイ語が задаёт язык, который понятен."
+    },
+    {
+      "id": "preferences-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "understanding",
+      "kind": "choice",
+      "prompt": "Житель понимает новое объявление лишь немного. Как закончить реплику?",
+      "ja": "新しいお知らせは＿＿。",
+      "options": [
+        "よく分かります",
+        "分かりません",
+        "少し分かります"
+      ],
+      "answers": [
+        "少し分かります"
+      ],
+      "explanation": "少し соответствует «немного»."
+    },
+    {
+      "id": "preferences-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "understanding",
+      "kind": "input",
+      "prompt": "Номер на билете размыт. Служащий вежливо спрашивает, можно ли разобрать номер. Впиши глагол понимания с частицей вопроса.",
+      "ja": "チケットの番号は＿＿。",
+      "answers": [
+        "分かりますか",
+        "わかりますか"
+      ],
+      "explanation": "分かりますか спрашивает, понятен ли номер."
+    },
+    {
+      "id": "preferences-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "understanding",
+      "kind": "choice",
+      "prompt": "Ученик не очень понимает названия цветов. Какая комбинация передаёт это?",
+      "ja": "色の名前は＿＿。",
+      "options": [
+        "あまり分かりません",
+        "あまり分かります",
+        "よく分かります"
+      ],
+      "answers": [
+        "あまり分かりません"
+      ],
+      "explanation": "あまり сочетается с отрицанием 分かりません."
+    },
+    {
+      "id": "preferences-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "understanding",
+      "kind": "input",
+      "prompt": "Введи одно слово степени со значением «хорошо». Речь о понимании правил волейбола.",
+      "ja": "バレーボールのルールが＿＿分かります。",
+      "answers": [
+        "よく"
+      ],
+      "explanation": "В этой фразе よく перед 分かります сообщает о хорошем понимании."
+    },
+    {
+      "id": "preferences-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "understanding",
+      "kind": "choice",
+      "prompt": "Гость говорит, что не понимает цены в счёте. Как завершить реплику без уточнения степени?",
+      "ja": "この値段は＿＿。",
+      "options": [
+        "分かりません",
+        "分かりますか",
+        "少し分かります"
+      ],
+      "answers": [
+        "分かりません"
+      ],
+      "explanation": "Отрицательное 分かりません — сообщение, что цена неясна."
+    },
+    {
+      "id": "preferences-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "reason",
+      "kind": "input",
+      "prompt": "Ты остаёшься дома, потому что сегодня холодно. Введи связку причины после готового 寒いです.",
+      "ja": "今日は寒いです＿＿、うちで休みます。",
+      "answers": [
+        "から"
+      ],
+      "explanation": "から присоединяется к фразе о холоде, чтобы объяснить решение."
+    },
+    {
+      "id": "preferences-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "reason",
+      "kind": "choice",
+      "prompt": "Выбери фразу «Дверь узкая, поэтому пользуюсь другим входом». Сохрани порядок причины и следствия.",
+      "ja": "",
+      "options": [
+        "ドアは狭いですから、別の入り口を使います。",
+        "別の入り口を使いますから、ドアは狭いです。",
+        "ドアは狭いです。別の入り口はどこですか。"
+      ],
+      "answers": [
+        "ドアは狭いですから、別の入り口を使います。"
+      ],
+      "explanation": "Свойство двери — причина, выбор другого входа — результат."
+    },
+    {
+      "id": "preferences-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "reason",
+      "kind": "input",
+      "prompt": "Завтра день рождения мамы, поэтому покупаешь цветы. Вставь вежливую связку после 母の誕生日 и перед から.",
+      "ja": "明日は母（はは）の誕生日（たんじょうび）＿＿から、花を買います。",
+      "answers": [
+        "です"
+      ],
+      "explanation": "После существительного в вежливой модели стоит ですから."
+    },
+    {
+      "id": "preferences-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "reason",
+      "kind": "choice",
+      "prompt": "Выбери объяснение отказа пить молоко, а не повтор отказа.",
+      "ja": "どうして牛乳を飲みませんか。",
+      "options": [
+        "牛乳を飲みません。",
+        "牛乳が好きじゃありませんから。",
+        "牛乳が好きですか。"
+      ],
+      "answers": [
+        "牛乳が好きじゃありませんから。"
+      ],
+      "explanation": "Не любить молоко — причина отказа. Краткий ответ заканчивается から."
+    },
+    {
+      "id": "preferences-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "reason",
+      "kind": "input",
+      "prompt": "Человек идёт в читальный зал, потому что хочет почитать. Вставь одно слово «почему» в вопрос собеседника.",
+      "ja": "＿＿図書室へ行きますか。",
+      "answers": [
+        "どうして",
+        "なぜ"
+      ],
+      "explanation": "どうして и なぜ задают вопрос о причине."
+    },
+    {
+      "id": "preferences-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "reason",
+      "kind": "choice",
+      "prompt": "Составь короткое объяснение «Поскольку не понимаю расписание, спрашиваю сотрудника».",
+      "ja": "",
+      "options": [
+        "時刻表が分かりませんから、係の人に聞きます。",
+        "時刻表がよく分かりますから、係の人に聞きます。",
+        "係の人に聞きますから、時刻表が分かりません。"
+      ],
+      "answers": [
+        "時刻表が分かりませんから、係の人に聞きます。"
+      ],
+      "explanation": "Отрицательное понимание — основание для вопроса."
+    },
+    {
+      "id": "preferences-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "preference",
+      "kind": "choice",
+      "prompt": "В библиотеке Рэн говорит о юмористических журналах. Как перевести 大好き?",
+      "ja": "ユーモアの雑誌が大好きです。",
+      "options": [
+        "Очень любит.",
+        "Не очень любит.",
+        "Не понимает."
+      ],
+      "answers": [
+        "Очень любит."
+      ],
+      "explanation": "大好き — усиленное предпочтение."
+    },
+    {
+      "id": "preferences-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "preference",
+      "kind": "input",
+      "prompt": "На экскурсии заполни пропуск словом «нравится». Введи только это слово без です.",
+      "ja": "電車の旅が＿＿です。",
+      "answers": [
+        "好き",
+        "すき"
+      ],
+      "explanation": "好き даёт предпочтение. です уже в высказывании."
+    },
+    {
+      "id": "preferences-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "preference",
+      "kind": "choice",
+      "prompt": "Говорящий прямо называет, что ему не нравится. Какое слово выражает неприязнь?",
+      "ja": "人ごみが嫌いです。",
+      "options": [
+        "好き",
+        "少し",
+        "嫌い"
+      ],
+      "answers": [
+        "嫌い"
+      ],
+      "explanation": "嫌い — не нравится; в отличие от 好き выражает отрицательное отношение."
+    },
+    {
+      "id": "preferences-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "preference",
+      "kind": "input",
+      "prompt": "На листе предпочтений напиши только слово «очень нравится» без です.",
+      "ja": "水泳が＿＿です。",
+      "answers": [
+        "大好き",
+        "だいすき"
+      ],
+      "explanation": "大好き усиливает 好き."
+    },
+    {
+      "id": "preferences-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "preference",
+      "kind": "choice",
+      "prompt": "Аю говорит об апельсиновом варенье. Как перевести あまり?",
+      "ja": "オレンジのジャムがあまり好きじゃありません。",
+      "options": [
+        "Не очень",
+        "Очень",
+        "Только"
+      ],
+      "answers": [
+        "Не очень"
+      ],
+      "explanation": "В отрицательном контексте あまり означает «не очень»."
+    },
+    {
+      "id": "preferences-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "understanding",
+      "kind": "input",
+      "prompt": "В памятке новые условные знаки. Впиши только вежливый глагол «понимаю».",
+      "ja": "新しい記号が＿＿。",
+      "answers": [
+        "分かります",
+        "わかります"
+      ],
+      "explanation": "分かります — понимаю, мне понятно."
+    },
+    {
+      "id": "preferences-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "understanding",
+      "kind": "choice",
+      "prompt": "Как перевести よく в этой реплике? «Записка» — メモ.",
+      "ja": "ミチさんのメモはよく分かります。",
+      "options": [
+        "Лишь немного",
+        "Не очень",
+        "Хорошо"
+      ],
+      "answers": [
+        "Хорошо"
+      ],
+      "explanation": "Здесь よく характеризует степень понимания."
+    },
+    {
+      "id": "preferences-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "understanding",
+      "kind": "input",
+      "prompt": "Вставь одно слово «немного», чтобы сказать о понимании португальского.",
+      "ja": "ポルトガル語が＿＿分かります。",
+      "answers": [
+        "少し",
+        "すこし"
+      ],
+      "explanation": "少し значит «немного»."
+    },
+    {
+      "id": "preferences-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "understanding",
+      "kind": "choice",
+      "prompt": "Какое слово описывает степень понимания в заметке о библиотечных обозначениях?",
+      "ja": "本のマークはあまり分かりません。",
+      "options": [
+        "本",
+        "マーク",
+        "あまり"
+      ],
+      "answers": [
+        "あまり"
+      ],
+      "explanation": "あまり перед отрицательной формой задаёт степень «не очень»."
+    },
+    {
+      "id": "preferences-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "understanding",
+      "kind": "input",
+      "prompt": "В анкете семинара напиши вежливый глагол «не понимаю». Не добавляй наречия степени.",
+      "ja": "話の内容は＿＿。",
+      "answers": [
+        "分かりません",
+        "わかりません"
+      ],
+      "explanation": "分かりません — отрицательная форма, которую просит задание."
+    },
+    {
+      "id": "preferences-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "reason",
+      "kind": "choice",
+      "prompt": "Говорящий выбирает кафе для встречи. Какое слово просит назвать причину?",
+      "ja": "どうしてこの店ですか。",
+      "options": [
+        "この",
+        "店",
+        "どうして"
+      ],
+      "answers": [
+        "どうして"
+      ],
+      "explanation": "どうして спрашивает «почему»."
+    },
+    {
+      "id": "preferences-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "reason",
+      "kind": "input",
+      "prompt": "Указываешь, что не будешь слушать передачу, потому что она длинная. Введи только союз причины.",
+      "ja": "この番組は長いです＿＿、聞きません。",
+      "answers": [
+        "から"
+      ],
+      "explanation": "から связывает длину со следствием."
+    },
+    {
+      "id": "preferences-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "reason",
+      "kind": "choice",
+      "prompt": "Как понимать から в этой реплике о концертном зале?",
+      "ja": "会場は駅から遠いです。",
+      "options": [
+        "От станции",
+        "Потому что станция",
+        "Из-за концерта"
+      ],
+      "answers": [
+        "От станции"
+      ],
+      "explanation": "После слова 駅 から отмечает исходную точку. Причиной перед から была бы целая фраза."
+    },
+    {
+      "id": "preferences-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "reason",
+      "kind": "input",
+      "prompt": "Одним словом спроси «Почему?» о решении не идти в гости. Используй вопросительное слово из начала урока.",
+      "ja": "＿＿友達のうちへ行きませんか。",
+      "answers": [
+        "どうして"
+      ],
+      "explanation": "どうして вводит вопрос о причине."
+    },
+    {
+      "id": "preferences-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "reason",
+      "kind": "choice",
+      "prompt": "Говорящий не читает крупную вывеску. Что сообщает фрагмент 目が悪いですから?",
+      "ja": "",
+      "options": [
+        "Со стороны входа.",
+        "Потому что у него плохое зрение.",
+        "После чтения вывески."
+      ],
+      "answers": [
+        "Потому что у него плохое зрение."
+      ],
+      "explanation": "Здесь から стоит после сообщения и поясняет причину."
+    },
+    {
+      "id": "preferences-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "reason",
+      "kind": "choice",
+      "prompt": "Прочитай сообщение о плане на вечер. Где названо время начала, а где — причина?",
+      "ja": "夜は七時から勉強します。明日はテストですから、今晩は勉強します。",
+      "options": [
+        "Первое から — «с семи», второе — «потому что завтра тест».",
+        "Первое から объясняет причину, второе указывает время.",
+        "Оба から указывают время начала."
+      ],
+      "answers": [
+        "Первое から — «с семи», второе — «потому что завтра тест»."
+      ],
+      "explanation": "После 七時 — исходное время. После テストです — основание для решения."
+    }
+  ]
+}

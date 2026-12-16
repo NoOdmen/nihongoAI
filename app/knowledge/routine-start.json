@@ -1,0 +1,670 @@
+{
+  "version": "routine-start-v1",
+  "items": [
+    {
+      "id": "routine-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Который сейчас час?",
+      "ja": "今は午前四時十分です。",
+      "options": [
+        "04:10",
+        "04:30",
+        "09:10"
+      ],
+      "answers": [
+        "04:10"
+      ],
+      "explanation": "午前 — до полудня, 四時 — четыре часа, 十分 — десять минут."
+    },
+    {
+      "id": "routine-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Какое время на билете?",
+      "ja": "午後七時半",
+      "options": [
+        "07:30",
+        "19:07",
+        "19:30"
+      ],
+      "answers": [
+        "19:30"
+      ],
+      "explanation": "午後七時 — семь вечера. 半 — половина часа."
+    },
+    {
+      "id": "routine-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "В какие часы работает лавка?",
+      "ja": "店は朝八時から午後一時までです。",
+      "options": [
+        "08:00–13:00",
+        "13:00–20:00",
+        "08:00–11:00"
+      ],
+      "answers": [
+        "08:00–13:00"
+      ],
+      "explanation": "朝八時から обозначает начало утром, 午後一時まで — конец в час дня."
+    },
+    {
+      "id": "routine-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "До какого часа продолжается перерыв?",
+      "ja": "休みは十一時から十二時までです。",
+      "options": [
+        "До одиннадцати",
+        "До двенадцати",
+        "До часу"
+      ],
+      "answers": [
+        "До двенадцати"
+      ],
+      "explanation": "十二時まで указывает конец. Одиннадцать — начало."
+    },
+    {
+      "id": "routine-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Что произошло вчера?",
+      "ja": "きのうは休みました。きょうは働きます。",
+      "options": [
+        "Вчера человек работал.",
+        "Вчера человек отдыхал.",
+        "Человек сегодня не работает."
+      ],
+      "answers": [
+        "Вчера человек отдыхал."
+      ],
+      "explanation": "休みました — прошедшее. Работу сообщает форма 働きます с きょう."
+    },
+    {
+      "id": "routine-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Будет ли человек завтра заниматься?",
+      "ja": "あしたは勉強しません。",
+      "options": [
+        "Да, будет.",
+        "Уже занимался вчера.",
+        "Нет, не будет."
+      ],
+      "answers": [
+        "Нет, не будет."
+      ],
+      "explanation": "しません — вежливое отрицание. あした указывает на завтрашний день."
+    },
+    {
+      "id": "routine-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Будильник звонит ровно в пять утра. Выбери частицу времени, чтобы сказать, когда звенит звонок.",
+      "ja": "ベルは朝五時＿＿鳴ります。",
+      "options": [
+        "から",
+        "に",
+        "まで"
+      ],
+      "answers": [
+        "に"
+      ],
+      "explanation": "五時に отвечает «в который час». から и まで обозначают границы периода."
+    },
+    {
+      "id": "routine-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "clock",
+      "kind": "input",
+      "prompt": "Впиши слово «час» после числа. Сейчас девять часов ровно.",
+      "ja": "今は九＿＿です。",
+      "answers": [
+        "時",
+        "じ"
+      ],
+      "explanation": "九時 читается くじ."
+    },
+    {
+      "id": "routine-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Семинар начинается ровно в полдень. Как спросить, во сколько он начинается?",
+      "ja": "＿＿に始まりますか。",
+      "options": [
+        "何日",
+        "何時",
+        "何人"
+      ],
+      "answers": [
+        "何時"
+      ],
+      "explanation": "何時に спрашивает точный час действия."
+    },
+    {
+      "id": "routine-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "clock",
+      "kind": "input",
+      "prompt": "Впиши только частицу точного момента. Звонок прозвенел в два часа.",
+      "ja": "二時＿＿ベルが鳴りました。",
+      "answers": [
+        "に"
+      ],
+      "explanation": "В записи 二時に после числа и 時 стоит に."
+    },
+    {
+      "id": "routine-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Укажи шесть минут восьмого, уже после семи вечера.",
+      "ja": "",
+      "options": [
+        "午後七時六分です。",
+        "午前七時六分です。",
+        "午後六時七分です。"
+      ],
+      "answers": [
+        "午後七時六分です。"
+      ],
+      "explanation": "午後七時六分 означает 19:06. 六分 читается ろっぷん."
+    },
+    {
+      "id": "routine-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "clock",
+      "kind": "input",
+      "prompt": "Напиши время 13:30 по-японски, используя 午後 и 半.",
+      "ja": "",
+      "answers": [
+        "午後一時半",
+        "午後1時半",
+        "ごごいちじはん",
+        "ごご一時半",
+        "午後いちじはん"
+      ],
+      "explanation": "午後一時半 — 13:30. 半 стоит после часа."
+    },
+    {
+      "id": "routine-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "Укажи начало приёма в тринадцать часов.",
+      "ja": "受付は午後一時＿＿です。",
+      "options": [
+        "に",
+        "まで",
+        "から"
+      ],
+      "answers": [
+        "から"
+      ],
+      "explanation": "一時から означает «с часу». Сам конец ещё неизвестен."
+    },
+    {
+      "id": "routine-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "hours",
+      "kind": "input",
+      "prompt": "Впиши слово, которое означает «до». Зал сегодня работает до восьми вечера.",
+      "ja": "きょうは夜八時＿＿です。",
+      "answers": [
+        "まで"
+      ],
+      "explanation": "八時まで указывает конец работы."
+    },
+    {
+      "id": "routine-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "По объявлению, перерыв с 15:10 до 15:40. Вставь границы.",
+      "ja": "休みは午後三時十分＿＿三時四十分＿＿です。",
+      "options": [
+        "から・まで",
+        "まで・から",
+        "に・に"
+      ],
+      "answers": [
+        "から・まで"
+      ],
+      "explanation": "Первый момент отмечает から, последний — まで."
+    },
+    {
+      "id": "routine-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "hours",
+      "kind": "input",
+      "prompt": "Соедини «четыре часа» и «шесть часов» словами «с» и «до». Введи только интервал.",
+      "ja": "",
+      "answers": [
+        "四時から六時まで",
+        "4時から6時まで",
+        "よじからろくじまで",
+        "四時から6時まで",
+        "4時から六時まで",
+        "よじから六時まで",
+        "四時からろくじまで"
+      ],
+      "explanation": "四時から ставит нижнюю границу, 六時まで — верхнюю."
+    },
+    {
+      "id": "routine-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "В какие дни открыт кружок, если он работает со вторника до четверга? Выбери запись.",
+      "ja": "",
+      "options": [
+        "火曜日から木曜日までです。",
+        "木曜日から火曜日までです。",
+        "火曜日と木曜日です。"
+      ],
+      "answers": [
+        "火曜日から木曜日までです。"
+      ],
+      "explanation": "火曜日から木曜日まで включает и среду. С と назывались бы только два дня."
+    },
+    {
+      "id": "routine-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "hours",
+      "kind": "input",
+      "prompt": "Впиши слово, которое отмечает начало интервала. Урок идёт с шести до семи.",
+      "ja": "授業は六時＿＿七時までです。",
+      "answers": [
+        "から"
+      ],
+      "explanation": "六時から — «с шести». Семь отмечено как конец."
+    },
+    {
+      "id": "routine-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Ты сообщаешь план на понедельник: в этот день будешь работать.",
+      "ja": "月曜日は＿＿。",
+      "options": [
+        "働きません",
+        "働きます",
+        "働きました"
+      ],
+      "answers": [
+        "働きます"
+      ],
+      "explanation": "Для плана подходит 働きます. Прошедшее 働きました здесь меняет время."
+    },
+    {
+      "id": "routine-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tense",
+      "kind": "input",
+      "prompt": "Замени 起きます на вежливую форму прошедшего. Подставь только глагол.",
+      "ja": "きのうは早く＿＿。",
+      "answers": [
+        "起きました",
+        "おきました"
+      ],
+      "explanation": "Прошедшее утверждение оканчивается на ました."
+    },
+    {
+      "id": "routine-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Завтра занятий у тебя не будет. Выбери форму для «не буду заниматься».",
+      "ja": "明日は勉強＿＿。",
+      "options": [
+        "しました",
+        "しません",
+        "しませんでした"
+      ],
+      "answers": [
+        "しません"
+      ],
+      "explanation": "しません — отрицательное непрошедшее."
+    },
+    {
+      "id": "routine-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tense",
+      "kind": "input",
+      "prompt": "Введи вежливую форму «не отдыхал вчера» от 休みます. Напиши только глагол.",
+      "ja": "昨日は＿＿。",
+      "answers": [
+        "休みませんでした",
+        "やすみませんでした"
+      ],
+      "explanation": "Вежливое отрицательное прошедшее оканчивается на ませんでした."
+    },
+    {
+      "id": "routine-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Маи сообщает, что вчера закончила работу в полдень. Какое окончание нужно?",
+      "ja": "きのうの仕事は十二時に終わり＿＿。",
+      "options": [
+        "ます",
+        "ました",
+        "ませんでした"
+      ],
+      "answers": [
+        "ました"
+      ],
+      "explanation": "ました подтверждает завершение в прошлом."
+    },
+    {
+      "id": "routine-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tense",
+      "kind": "input",
+      "prompt": "Введи вежливое «не закрывается» от 閉まります. Речь о будущем, конец дня не указан.",
+      "ja": "きょうは夜九時に＿＿。",
+      "answers": [
+        "閉まりません",
+        "しまりません"
+      ],
+      "explanation": "閉まりません отрицает закрытие в девять часов."
+    },
+    {
+      "id": "routine-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Как читается 四時?",
+      "ja": "",
+      "options": [
+        "しじ",
+        "よじ",
+        "よんじ"
+      ],
+      "answers": [
+        "よじ"
+      ],
+      "explanation": "В названии часа 四時 читается よじ."
+    },
+    {
+      "id": "routine-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "clock",
+      "kind": "input",
+      "prompt": "Напиши хираганой, как произносится 六分 в названии времени.",
+      "ja": "",
+      "answers": [
+        "ろっぷん"
+      ],
+      "explanation": "Шесть минут 六分 читаются ろっぷん."
+    },
+    {
+      "id": "routine-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "На часах 09:01. Как произнести один часовой компонент «одна минута»?",
+      "ja": "",
+      "options": [
+        "いちふん",
+        "いっぷん",
+        "いちぶん"
+      ],
+      "answers": [
+        "いっぷん"
+      ],
+      "explanation": "У 一分 в значении одной минуты чтение いっぷん."
+    },
+    {
+      "id": "routine-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "clock",
+      "kind": "input",
+      "prompt": "Напиши хираганой «семь часов» как время на часах, а не длительность.",
+      "ja": "",
+      "answers": [
+        "しちじ",
+        "ななじ"
+      ],
+      "explanation": "Обычное чтение 七時 — しちじ, на слух для ясности встречается ななじ."
+    },
+    {
+      "id": "routine-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "На электронных часах 22:30. Как сказать «половина одиннадцатого вечера»?",
+      "ja": "",
+      "options": [
+        "午後十時半",
+        "午前十時半",
+        "午後十一時半"
+      ],
+      "answers": [
+        "午後十時半"
+      ],
+      "explanation": "В японской записи сначала десять часов, затем 半, то есть 30 минут."
+    },
+    {
+      "id": "routine-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "clock",
+      "kind": "input",
+      "prompt": "Как записать слово «сейчас» по-японски? Достаточно одного слова.",
+      "ja": "",
+      "answers": [
+        "今",
+        "いま"
+      ],
+      "explanation": "今 читается いま."
+    },
+    {
+      "id": "routine-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "Какому концу периода соответствует 午後五時まで?",
+      "ja": "",
+      "options": [
+        "С пяти утра",
+        "До пяти вечера",
+        "После пяти вечера"
+      ],
+      "answers": [
+        "До пяти вечера"
+      ],
+      "explanation": "午後五時まで — до 17:00."
+    },
+    {
+      "id": "routine-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "hours",
+      "kind": "input",
+      "prompt": "Как записать «с четверга»? Введи день недели и слово начала.",
+      "ja": "",
+      "answers": [
+        "木曜日から",
+        "もくようびから",
+        "木よう日から",
+        "木ようびから"
+      ],
+      "explanation": "木曜日 — четверг, から показывает, что с него начинается период."
+    },
+    {
+      "id": "routine-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "Человек работал всю первую половину дня и закончил в полдень. Что означает 正午まで?",
+      "ja": "",
+      "options": [
+        "До полудня",
+        "С полуночи",
+        "Около полудня"
+      ],
+      "answers": [
+        "До полудня"
+      ],
+      "explanation": "正午 — полдень, а まで отмечает конец."
+    },
+    {
+      "id": "routine-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "hours",
+      "kind": "input",
+      "prompt": "Переведи «до половины шестого вечера», 17:30. Введи время с 半 и обозначением конца.",
+      "ja": "",
+      "answers": [
+        "午後五時半まで",
+        "午後5時半まで",
+        "ごごごじはんまで",
+        "ごご五時半まで",
+        "午後ごじはんまで"
+      ],
+      "explanation": "半 означает тридцать минут. 午後 ставится перед часом, まで — в конце."
+    },
+    {
+      "id": "routine-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "В какие часы обозначена работа по табличке?",
+      "ja": "午前十一時から午後七時まで",
+      "options": [
+        "07:00–11:00",
+        "11:00–19:00",
+        "11:00–17:00"
+      ],
+      "answers": [
+        "11:00–19:00"
+      ],
+      "explanation": "午前十一時 — 11:00, 午後七時 — 19:00."
+    },
+    {
+      "id": "routine-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Какое слово называет конкретный день в прошлом?",
+      "ja": "おとといは働きました。",
+      "options": [
+        "働きました",
+        "は",
+        "おととい"
+      ],
+      "answers": [
+        "おととい"
+      ],
+      "explanation": "おととい — позавчера. Оно задаёт день в прошлом."
+    },
+    {
+      "id": "routine-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tense",
+      "kind": "input",
+      "prompt": "Введи слово «послезавтра» по-японски. Оно обозначает день после завтрашнего.",
+      "ja": "",
+      "answers": [
+        "あさって",
+        "明後日"
+      ],
+      "explanation": "明後日 можно записать каной あさって."
+    },
+    {
+      "id": "routine-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Когда произошла описанная работа?",
+      "ja": "先週働きました。",
+      "options": [
+        "На этой неделе",
+        "На прошлой неделе",
+        "На следующей неделе"
+      ],
+      "answers": [
+        "На прошлой неделе"
+      ],
+      "explanation": "先週 означает прошлую неделю."
+    },
+    {
+      "id": "routine-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tense",
+      "kind": "input",
+      "prompt": "Введи только «вчера» по-японски для короткой бытовой реплики.",
+      "ja": "",
+      "answers": [
+        "昨日",
+        "きのう"
+      ],
+      "explanation": "В бытовой речи 昨日 обычно читается きのう."
+    },
+    {
+      "id": "routine-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Что означает 今週は休みません?",
+      "ja": "",
+      "options": [
+        "На этой неделе отдыхаю.",
+        "На прошлой неделе не отдыхал.",
+        "На этой неделе не буду отдыхать."
+      ],
+      "answers": [
+        "На этой неделе не буду отдыхать."
+      ],
+      "explanation": "今週 — эта неделя. 休みません — отрицание в непрошедшем."
+    }
+  ]
+}

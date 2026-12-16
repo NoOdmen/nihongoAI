@@ -1,0 +1,389 @@
+{
+  "version": "recovery-n5-voice-recheck-listening-everyday-v1",
+  "questions": [
+    {
+      "topicId": "n5-actions-and-invitations",
+      "skillId": "listening",
+      "id": "recheck-listen-cookout",
+      "kind": "choice",
+      "prompt": "Что решили приготовить вместе в субботу?",
+      "ja": "",
+      "options": [
+        "Карри и салат",
+        "Карри и рис",
+        "Только салат"
+      ],
+      "answers": [
+        "Карри и салат"
+      ],
+      "explanation": "Первое предложение приглашает готовить карри. В ответ добавляют салат, а рис уже есть дома.",
+      "audio": {
+        "file": "recovery-recheck-listen-cookout.mp3",
+        "durationMs": 6517,
+        "sha256": "e31913c814c9e002a874fc929a2bc18ac7f6096a28e0ed29b383da1479678f3a",
+        "transcript": "土曜日にいっしょにカレーを作りませんか。 いいですね。カレーとサラダを作りましょう。ごはんはうちにあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-actions-and-invitations",
+      "skillId": "listening",
+      "id": "recheck-listen-laundry",
+      "kind": "choice",
+      "prompt": "Что автор собирается сделать дома?",
+      "ja": "",
+      "options": [
+        "Купить мыло",
+        "Постирать рубашку",
+        "Постирать куртку"
+      ],
+      "answers": [
+        "Постирать рубашку"
+      ],
+      "explanation": "うちで относится к стирке рубашки. Мыло купят в супермаркете, а куртку постирают в магазине.",
+      "audio": {
+        "file": "recovery-recheck-listen-laundry.mp3",
+        "durationMs": 4789,
+        "sha256": "c0192abfd16f5a961bfc1be43f9595e6f6211dede92c5fb20659f3f102f9887c",
+        "transcript": "スーパーでせっけんを買います。シャツはうちで洗います。上着はクリーニングに出します。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-means-and-giving",
+      "skillId": "listening",
+      "id": "recheck-listen-pencil",
+      "kind": "choice",
+      "prompt": "Чем просят написать адрес на конверте?",
+      "ja": "",
+      "options": [
+        "На компьютере",
+        "Чёрной ручкой",
+        "Карандашом"
+      ],
+      "answers": [
+        "Чёрной ручкой"
+      ],
+      "explanation": "パソコンで относится к письму, а адрес на конверте просят написать 黒いペンで, чёрной ручкой.",
+      "audio": {
+        "file": "recovery-recheck-listen-pencil.mp3",
+        "durationMs": 7733,
+        "sha256": "98b1119fa338ca8b6cedb6aae4d7281c8040ef93c23ba323cc615a971db5c625",
+        "transcript": "手紙はパソコンで書きます。封筒の住所は、黒いペンで書いてください。名前も黒いペンでお願いします。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-means-and-giving",
+      "skillId": "listening",
+      "id": "recheck-listen-flowers",
+      "kind": "choice",
+      "prompt": "От кого Юна получила цветы?",
+      "ja": "",
+      "options": [
+        "От друга",
+        "От младшей сестры",
+        "От старшей сестры"
+      ],
+      "answers": [
+        "От старшей сестры"
+      ],
+      "explanation": "姉から указывает, от кого Юна получила цветы. Сладости она собирается дать другу.",
+      "audio": {
+        "file": "recovery-recheck-listen-flowers.mp3",
+        "durationMs": 4629,
+        "sha256": "e2b78ad32af9a0277c70c22e0d32d95f6f81c9a06f878a7dea957158782c78fd",
+        "transcript": "姉から花をもらいました。きれいですね。友だちには、このおかしをあげます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-adjective-description",
+      "skillId": "listening",
+      "id": "recheck-listen-chair",
+      "kind": "choice",
+      "prompt": "Что мастер сказал о стуле?",
+      "ja": "",
+      "options": [
+        "Новое, тяжёлое и чистое",
+        "Старое, лёгкое и грязное",
+        "Старое, лёгкое и чистое"
+      ],
+      "answers": [
+        "Старое, лёгкое и чистое"
+      ],
+      "explanation": "古い означает «старое», 重くない — «не тяжёлое». После уборки кресло чистое, きれいです.",
+      "audio": {
+        "file": "recovery-recheck-listen-chair.mp3",
+        "durationMs": 6144,
+        "sha256": "34b7f68bb7c271d9b22f31f42365219e8dd39cdfb9b355d5756b7c6189308cec",
+        "transcript": "このいすは古いです。でも、重くないです。そうじをしました。今はきれいです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-adjective-description",
+      "skillId": "listening",
+      "id": "recheck-listen-homework",
+      "kind": "choice",
+      "prompt": "Как говорящая оценивает сегодняшнее домашнее задание?",
+      "ja": "",
+      "options": [
+        "Сложное, но интересное",
+        "Простое и интересное",
+        "Сложное и скучное"
+      ],
+      "answers": [
+        "Сложное, но интересное"
+      ],
+      "explanation": "かんたんではありません говорит, что сегодняшнее задание непростое. おもしろいです добавляет, что оно интересное.",
+      "audio": {
+        "file": "recovery-recheck-listen-homework.mp3",
+        "durationMs": 5344,
+        "sha256": "f0504e0a2d6100896bb88436474c1e03009f1bbfcea952a35326980219ed4496",
+        "transcript": "きのうの宿題はかんたんでした。今日の宿題はかんたんではありません。でも、おもしろいです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-preferences-understanding-and-reasons",
+      "skillId": "listening",
+      "id": "recheck-listen-sweets",
+      "kind": "choice",
+      "prompt": "Почему покупатель выбирает рисовые крекеры?",
+      "ja": "",
+      "options": [
+        "Дома уже есть сладости",
+        "Он не любит шоколад",
+        "Он уже купил рисовые крекеры"
+      ],
+      "answers": [
+        "Дома уже есть сладости"
+      ],
+      "explanation": "Перед から говорится, что дома уже есть сладости. Шоколад покупателю нравится.",
+      "audio": {
+        "file": "recovery-recheck-listen-sweets.mp3",
+        "durationMs": 6507,
+        "sha256": "6be65024f37af53e5c97e5110e6c9d1b404fa3356bfab8d79eaefa6210a19708",
+        "transcript": "チョコレートは好きです。でも、甘いおかしはもう家にありますから、今日はせんべいを買います。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-preferences-understanding-and-reasons",
+      "skillId": "listening",
+      "id": "recheck-listen-sports",
+      "kind": "choice",
+      "prompt": "Что говорящий понимает хуже всего?",
+      "ja": "",
+      "options": [
+        "Правила тенниса",
+        "Правила бейсбола",
+        "Правила футбола"
+      ],
+      "answers": [
+        "Правила бейсбола"
+      ],
+      "explanation": "あまり分かりません относится к бейсболу. Правила тенниса говорящий понимает немного, а футбольные — хорошо.",
+      "audio": {
+        "file": "recovery-recheck-listen-sports.mp3",
+        "durationMs": 5707,
+        "sha256": "dcfe472226d0af44037aa3ab1eb8236d808471a03134314dc34171996ab9b099",
+        "transcript": "サッカーのルールはよく分かります。テニスのルールは少し分かります。野球のルールはあまり分かりません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-presence-and-location",
+      "skillId": "listening",
+      "id": "recheck-listen-keys",
+      "kind": "choice",
+      "prompt": "Где лежит ключ от комнаты?",
+      "ja": "",
+      "options": [
+        "Под телефоном",
+        "В коробочке слева от телефона",
+        "В коробочке справа от телефона"
+      ],
+      "answers": [
+        "В коробочке слева от телефона"
+      ],
+      "explanation": "電話の左 называет место коробочки. その中 означает, что ключ лежит внутри неё.",
+      "audio": {
+        "file": "recovery-recheck-listen-keys.mp3",
+        "durationMs": 7275,
+        "sha256": "0ba745443226469657023e9eb1339d55cd282c87fa36a76abeb831361bd6d7c0",
+        "transcript": "部屋のかぎはどこにありますか。 電話の下ではありません。電話の左に、小さい箱があります。かぎはその中です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-presence-and-location",
+      "skillId": "listening",
+      "id": "recheck-listen-pond",
+      "kind": "choice",
+      "prompt": "Где находится собака?",
+      "ja": "",
+      "options": [
+        "На мосту",
+        "Под мостом",
+        "Рядом с прудом"
+      ],
+      "answers": [
+        "Рядом с прудом"
+      ],
+      "explanation": "池のとなり указывает место собаки. На мосту находится птица, а под мостом никого нет.",
+      "audio": {
+        "file": "recovery-recheck-listen-pond.mp3",
+        "durationMs": 4597,
+        "sha256": "43c89c4565be206249dcaa0785f622b25c2bf6065b5840b2b91816d743f0e163",
+        "transcript": "池のとなりに犬がいます。橋の上には鳥がいます。橋の下には何もいません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "skillId": "listening",
+      "id": "recheck-listen-delivery",
+      "kind": "choice",
+      "prompt": "Что просят оставить на кухне?",
+      "ja": "",
+      "options": [
+        "Одно яблоко и две бутылки молока",
+        "Два яблока и хлеб",
+        "Два яблока и одну бутылку молока"
+      ],
+      "answers": [
+        "Два яблока и одну бутылку молока"
+      ],
+      "explanation": "二つ относится к яблокам, 一本 — к молоку. Хлеб положат на стол.",
+      "audio": {
+        "file": "recovery-recheck-listen-delivery.mp3",
+        "durationMs": 6197,
+        "sha256": "cd74547691f55f9cd49cb8e628e7eecca33a8e702970414f8b6e392d0af7a040",
+        "transcript": "りんごを二つと牛乳を一本、台所に置いてください。パンはテーブルの上に置きます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "skillId": "listening",
+      "id": "recheck-listen-visits",
+      "kind": "choice",
+      "prompt": "Как часто семья обедает у бабушки?",
+      "ja": "",
+      "options": [
+        "Дважды в месяц",
+        "Раз в месяц",
+        "Каждое воскресенье"
+      ],
+      "answers": [
+        "Дважды в месяц"
+      ],
+      "explanation": "一か月に二回 означает «два раза в месяц». Сначала говорящий рассказывает об обычных воскресных обедах дома.",
+      "audio": {
+        "file": "recovery-recheck-listen-visits.mp3",
+        "durationMs": 6517,
+        "sha256": "e0910a3971eda8ebaf65bc292efc98114b9237facb8b8fac65556d41e66f1cc3",
+        "transcript": "日曜日はふつう家で昼ごはんを食べます。でも、一か月に二回、おばあちゃんのうちで昼ごはんを食べます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-past-descriptions-and-comparison",
+      "skillId": "listening",
+      "id": "recheck-listen-hospital",
+      "kind": "choice",
+      "prompt": "Что раньше было на месте супермаркета и каким оно было?",
+      "ja": "",
+      "options": [
+        "Небольшая больница",
+        "Большая больница",
+        "Небольшой книжный магазин"
+      ],
+      "answers": [
+        "Небольшая больница"
+      ],
+      "explanation": "病院でした говорит о том, что здесь раньше была больница, а 小さかったです — что она была небольшой.",
+      "audio": {
+        "file": "recovery-recheck-listen-hospital.mp3",
+        "durationMs": 6837,
+        "sha256": "72424f19b965eaee14c71d09827499ff880ee669cf0f936bccb97edc50d3758a",
+        "transcript": "今はスーパーです。前は病院でした。病院は小さかったです。今のスーパーは広いです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-past-descriptions-and-comparison",
+      "skillId": "listening",
+      "id": "recheck-listen-paths",
+      "kind": "choice",
+      "prompt": "По какой дороге можно добраться до школы быстрее всего?",
+      "ja": "",
+      "options": [
+        "По дороге вдоль реки",
+        "По дороге через парк",
+        "По большой дороге"
+      ],
+      "answers": [
+        "По дороге через парк"
+      ],
+      "explanation": "Дорога вдоль реки быстрее большой дороги, но いちばん早い выделяет дорогу через парк как самую быструю.",
+      "audio": {
+        "file": "recovery-recheck-listen-paths.mp3",
+        "durationMs": 6912,
+        "sha256": "e0c2ef1d26faf8eb0ace81e69e7dfc5d6a9d67cd0b428f2f8212829c175a6dfb",
+        "transcript": "大きい道より川のそばの道のほうが早いです。でも、学校へは、公園の中の道がいちばん早いです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-message-and-dialogue",
+      "skillId": "listening",
+      "id": "recheck-listen-package",
+      "kind": "choice",
+      "prompt": "Куда просят отнести посылку?",
+      "ja": "",
+      "options": [
+        "В комнату с белой дверью",
+        "В соседнюю комнату с синей дверью",
+        "Оставить там, где она сейчас"
+      ],
+      "answers": [
+        "В соседнюю комнату с синей дверью"
+      ],
+      "explanation": "Просьба звучит после 青いドアの部屋. Оставить посылку здесь нельзя, а комната с белой дверью закрыта.",
+      "audio": {
+        "file": "recovery-recheck-listen-package.mp3",
+        "durationMs": 7531,
+        "sha256": "133380e0b0e6481c4de1e683f40498989c9e88001bd44f3765e0d029409a1ee6",
+        "transcript": "荷物はここに置かないでください。となりの青いドアの部屋に持っていってください。白いドアの部屋は閉まっています。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-message-and-dialogue",
+      "skillId": "listening",
+      "id": "recheck-listen-rehearsal",
+      "kind": "choice",
+      "prompt": "О чём автор сообщения просит Рио?",
+      "ja": "",
+      "options": [
+        "Принести ноты",
+        "Прийти утром",
+        "Принести красную тетрадь"
+      ],
+      "answers": [
+        "Принести красную тетрадь"
+      ],
+      "explanation": "В последней фразе просят принести красную тетрадь. Ноты уже на месте, а репетиция будет после полудня.",
+      "audio": {
+        "file": "recovery-recheck-listen-rehearsal.mp3",
+        "durationMs": 6827,
+        "sha256": "190fd922fb3bdb1b61620adcecff2536c293ac8f62ae5443a24919af67149851",
+        "transcript": "リオさん、明日の練習は午後です。楽譜はここにありますから、持ってこなくてもいいです。赤いノートを持ってきてください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    }
+  ]
+}

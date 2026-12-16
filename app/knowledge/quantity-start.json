@@ -1,0 +1,698 @@
+{
+  "version": "quantity-start-v1",
+  "items": [
+    {
+      "id": "quantity-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "Сколько билетов было в конверте?",
+      "ja": "封筒に切符が四枚ありました。",
+      "options": [
+        "Два",
+        "Семь",
+        "Четыре"
+      ],
+      "answers": [
+        "Четыре"
+      ],
+      "explanation": "四枚（よんまい） считает четыре плоских билета."
+    },
+    {
+      "id": "quantity-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "duration",
+      "kind": "choice",
+      "prompt": "В письме Миса объясняет, сколько времени вчера ехала. Какую длительность она назвала?",
+      "ja": "みささんはきのう二時間バスに乗りました。",
+      "options": [
+        "Двадцать минут",
+        "Два дня",
+        "Два часа"
+      ],
+      "answers": [
+        "Два часа"
+      ],
+      "explanation": "二時間（にじかん） — длительность поездки."
+    },
+    {
+      "id": "quantity-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "frequency",
+      "kind": "choice",
+      "prompt": "Как часто говорящий покупает хлеб в пекарне?",
+      "ja": "あのパン屋で一週間に四回パンを買います。",
+      "options": [
+        "Раз в четыре недели",
+        "Четыре раза в неделю",
+        "Четыре раза в день"
+      ],
+      "answers": [
+        "Четыре раза в неделю"
+      ],
+      "explanation": "一週間に указывает период, 四回 число действий за него."
+    },
+    {
+      "id": "quantity-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "Сколько посетителей было у входа?",
+      "ja": "朝、入り口にお客さんが一人いました。",
+      "options": [
+        "Двое",
+        "Один",
+        "Трое"
+      ],
+      "answers": [
+        "Один"
+      ],
+      "explanation": "一人（ひとり） считает одного человека."
+    },
+    {
+      "id": "quantity-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "duration",
+      "kind": "choice",
+      "prompt": "Рассказчик говорит об утренней прогулке. Сколько она длилась?",
+      "ja": "きのうの朝、四十分歩きました。",
+      "options": [
+        "Четыре минуты",
+        "Четыре часа",
+        "Сорок минут"
+      ],
+      "answers": [
+        "Сорок минут"
+      ],
+      "explanation": "四十分（よんじゅっぷん） — сорок минут."
+    },
+    {
+      "id": "quantity-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "frequency",
+      "kind": "choice",
+      "prompt": "Сколько раз за месяц компания встречается вечером?",
+      "ja": "一か月に四回、夜に会います。",
+      "options": [
+        "Раз",
+        "Дважды",
+        "Четыре раза"
+      ],
+      "answers": [
+        "Четыре раза"
+      ],
+      "explanation": "一か月に四回 означает четыре встречи за месяц."
+    },
+    {
+      "id": "quantity-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "В альбоме лежат два рисунка. Выбери счётное слово для плоских листов.",
+      "ja": "アルバムに絵が＿＿あります。",
+      "options": [
+        "二枚",
+        "二人",
+        "二本"
+      ],
+      "answers": [
+        "二枚"
+      ],
+      "explanation": "枚 подходит для плоских предметов. 二枚 читается にまい."
+    },
+    {
+      "id": "quantity-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "duration",
+      "kind": "choice",
+      "prompt": "Начало в девять вечера, длительность один час. Выбери пару по порядку.",
+      "ja": "夜＿＿勉強します。＿＿勉強します。",
+      "options": [
+        "九時間・一時に",
+        "九時に・一時に",
+        "九時に・一時間"
+      ],
+      "answers": [
+        "九時に・一時間"
+      ],
+      "explanation": "九時に задаёт момент, 一時間 длительность."
+    },
+    {
+      "id": "quantity-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "frequency",
+      "kind": "choice",
+      "prompt": "По условию магазина человек заказывает рыбу дважды в месяц. Как обозначить частоту?",
+      "ja": "＿＿魚を注文します。",
+      "options": [
+        "二か月に一回",
+        "一か月に二時間",
+        "一か月に二回"
+      ],
+      "answers": [
+        "一か月に二回"
+      ],
+      "explanation": "一か月に задаёт месяц для отсчёта, 二回 означает два заказа."
+    },
+    {
+      "id": "quantity-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "На занятие приехали три преподавателя. Чем заполнить пропуск?",
+      "ja": "先生が＿＿来ました。",
+      "options": [
+        "三枚",
+        "三冊",
+        "三人"
+      ],
+      "answers": [
+        "三人"
+      ],
+      "explanation": "Людей считают с 人. 三人 читается さんにん."
+    },
+    {
+      "id": "quantity-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "duration",
+      "kind": "choice",
+      "prompt": "Речь о десяти минутах ожидания. Выбери выражение длительности.",
+      "ja": "駅で＿＿待ちました。",
+      "options": [
+        "十時に",
+        "十日",
+        "十分"
+      ],
+      "answers": [
+        "十分"
+      ],
+      "explanation": "十分（じゅっぷん） означает десять минут. 十時に означает «в десять часов»."
+    },
+    {
+      "id": "quantity-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "frequency",
+      "kind": "choice",
+      "prompt": "В сад приходят три раза в день. Выбери период и число приходов.",
+      "ja": "＿＿庭に来ます。",
+      "options": [
+        "一日に三回",
+        "三日に一回",
+        "一週間に三回"
+      ],
+      "answers": [
+        "一日に三回"
+      ],
+      "explanation": "一日に задаёт один день, 三回 означает три прихода."
+    },
+    {
+      "id": "quantity-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "Для шашлыков купили восемь длинных бамбуковых шпажек. Какая форма подходит? «Шпажка» — 竹串（たけぐし）。",
+      "ja": "竹串を＿＿買いました。",
+      "options": [
+        "八枚",
+        "八本",
+        "八台"
+      ],
+      "answers": [
+        "八本"
+      ],
+      "explanation": "Для длинной шпажки подходит 本. 八本 читается はっぽん."
+    },
+    {
+      "id": "quantity-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "duration",
+      "kind": "choice",
+      "prompt": "Как сказать, что работа длилась пять часов?",
+      "ja": "きのう、＿＿働きました。",
+      "options": [
+        "五時に",
+        "五週間",
+        "五時間"
+      ],
+      "answers": [
+        "五時間"
+      ],
+      "explanation": "五時間 — пять часов длительности."
+    },
+    {
+      "id": "quantity-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "frequency",
+      "kind": "choice",
+      "prompt": "Как обозначить «раз в два года»?",
+      "ja": "＿＿国へ帰ります。",
+      "options": [
+        "二年に一回",
+        "一年に二回",
+        "一か月に二回"
+      ],
+      "answers": [
+        "二年に一回"
+      ],
+      "explanation": "二年に называет период в два года, 一回 означает одно возвращение за период."
+    },
+    {
+      "id": "quantity-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "В детский класс купили шесть книг. Как их сосчитать?",
+      "ja": "子どもに本を＿＿買いました。",
+      "options": [
+        "六台",
+        "六冊",
+        "六本"
+      ],
+      "answers": [
+        "六冊"
+      ],
+      "explanation": "Книги считают с 冊. 六冊 читается ろくさつ."
+    },
+    {
+      "id": "quantity-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "duration",
+      "kind": "choice",
+      "prompt": "Гость пробыл три дня. Чем заполнить пропуск?",
+      "ja": "ケイさんは京都に＿＿いました。",
+      "options": [
+        "三時に",
+        "三日間",
+        "三時間"
+      ],
+      "answers": [
+        "三日間"
+      ],
+      "explanation": "三日間（みっかかん） означает три дня."
+    },
+    {
+      "id": "quantity-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "frequency",
+      "kind": "choice",
+      "prompt": "Речь об одном посещении за три недели. Выбери запись.",
+      "ja": "＿＿スケート場に行きます。",
+      "options": [
+        "一週間に三回",
+        "三週間に三回",
+        "三週間に一回"
+      ],
+      "answers": [
+        "三週間に一回"
+      ],
+      "explanation": "三週間に охватывает три недели. 一回 означает одно посещение за этот период."
+    },
+    {
+      "id": "quantity-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "count",
+      "kind": "input",
+      "prompt": "Подставь выражение «один человек» с 人. Впиши только счёт.",
+      "ja": "郵便局に人が＿＿います。",
+      "answers": [
+        "一人",
+        "1人",
+        "ひとり"
+      ],
+      "explanation": "一人 — особая форма счёта людей, читается ひとり."
+    },
+    {
+      "id": "quantity-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "duration",
+      "kind": "input",
+      "prompt": "Вместо пропуска напиши «семь часов» как длительность с 時間.",
+      "ja": "昨夜、＿＿寝ました。",
+      "answers": [
+        "七時間",
+        "7時間",
+        "しちじかん",
+        "ななじかん"
+      ],
+      "explanation": "七時間 считает длительность сна. 七時 называет момент на часах."
+    },
+    {
+      "id": "quantity-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "frequency",
+      "kind": "input",
+      "prompt": "Подставь «пять раз в неделю». Используй период 一週間 и счётное слово 回.",
+      "ja": "＿＿ピアノの練習をします。",
+      "answers": [
+        "一週間に五回",
+        "1週間に5回",
+        "一週間に5回",
+        "1週間に五回",
+        "いっしゅうかんにごかい"
+      ],
+      "explanation": "一週間に задаёт период, 五回 пять отдельных занятий."
+    },
+    {
+      "id": "quantity-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "count",
+      "kind": "input",
+      "prompt": "В лотке пять обычных кубиков. Впиши «пять штук» общим счётом с つ.",
+      "ja": "箱に小さいキューブが＿＿あります。",
+      "answers": [
+        "五つ",
+        "5つ",
+        "いつつ"
+      ],
+      "explanation": "五つ（いつつ） обозначает пять предметов."
+    },
+    {
+      "id": "quantity-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "duration",
+      "kind": "input",
+      "prompt": "Впиши «три месяца» в смысле длительности. Используй か月.",
+      "ja": "日本に＿＿いました。",
+      "answers": [
+        "三か月",
+        "3か月",
+        "三カ月",
+        "3カ月",
+        "三ヶ月",
+        "3ヶ月",
+        "さんかげつ"
+      ],
+      "explanation": "三か月 — длительность пребывания, а 三月（さんがつ） — март."
+    },
+    {
+      "id": "quantity-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "frequency",
+      "kind": "input",
+      "prompt": "Впиши «шесть раз в месяц». Назови период с 一か月.",
+      "ja": "＿＿水泳の教室へ行きます。",
+      "answers": [
+        "一か月に六回",
+        "1か月に6回",
+        "一か月に6回",
+        "1か月に六回",
+        "いっかげつにろっかい"
+      ],
+      "explanation": "一か月に六回 означает шесть посещений за месяц. 六回 читается ろっかい."
+    },
+    {
+      "id": "quantity-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "В объявлении спрашивают 何枚. Какая вещь подходит к этому счётному слову?",
+      "ja": "何枚ありますか。",
+      "options": [
+        "Люди",
+        "Листы бумаги",
+        "Компьютеры"
+      ],
+      "answers": [
+        "Листы бумаги"
+      ],
+      "explanation": "何枚（なんまい） спрашивает число плоских предметов."
+    },
+    {
+      "id": "quantity-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "duration",
+      "kind": "choice",
+      "prompt": "Что в японском расписании обозначает 一週間?",
+      "ja": "一週間、仙台にいます。",
+      "options": [
+        "Неделя",
+        "Месяц",
+        "День"
+      ],
+      "answers": [
+        "Неделя"
+      ],
+      "explanation": "一週間（いっしゅうかん） — неделя."
+    },
+    {
+      "id": "quantity-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "frequency",
+      "kind": "choice",
+      "prompt": "Что означает 毎朝 в записи о зарядке?",
+      "ja": "毎朝、体操をします。",
+      "options": [
+        "Каждый вечер",
+        "Раз в неделю",
+        "Каждое утро"
+      ],
+      "answers": [
+        "Каждое утро"
+      ],
+      "explanation": "毎朝（まいあさ） обозначает каждое утро."
+    },
+    {
+      "id": "quantity-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "Что в парке стоит в количестве трёх единиц?",
+      "ja": "公園に自転車が三台あります。",
+      "options": [
+        "Посетители",
+        "Листы бумаги",
+        "Велосипеды"
+      ],
+      "answers": [
+        "Велосипеды"
+      ],
+      "explanation": "台 в этой фразе считает велосипеды."
+    },
+    {
+      "id": "quantity-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "duration",
+      "kind": "choice",
+      "prompt": "Сколько времени человек провёл в Мориоке?",
+      "ja": "盛岡に二か月いました。",
+      "options": [
+        "Два дня",
+        "Две недели",
+        "Два месяца"
+      ],
+      "answers": [
+        "Два месяца"
+      ],
+      "explanation": "二か月（にかげつ） обозначает два месяца."
+    },
+    {
+      "id": "quantity-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "frequency",
+      "kind": "choice",
+      "prompt": "Как часто человек ходит в музей, если в заметке стоит 毎月?",
+      "ja": "毎月、博物館へ行きます。",
+      "options": [
+        "На следующий месяц",
+        "На два месяца",
+        "Каждый месяц"
+      ],
+      "answers": [
+        "Каждый месяц"
+      ],
+      "explanation": "毎月（まいつき） — каждый месяц."
+    },
+    {
+      "id": "quantity-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "Как прочитать счётное выражение для двух человек в этом дневнике?",
+      "ja": "店に二人いました。",
+      "options": [
+        "ににん",
+        "ふたつ",
+        "ふたり"
+      ],
+      "answers": [
+        "ふたり"
+      ],
+      "explanation": "У 二人 особое чтение ふたり."
+    },
+    {
+      "id": "quantity-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "duration",
+      "kind": "choice",
+      "prompt": "Что значит 三十分 в разговоре о чтении?",
+      "ja": "休みの日に三十分読みました。",
+      "options": [
+        "Три часа",
+        "Тридцать минут",
+        "В три часа"
+      ],
+      "answers": [
+        "Тридцать минут"
+      ],
+      "explanation": "三十分 — тридцать минут. Это длительность."
+    },
+    {
+      "id": "quantity-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "frequency",
+      "kind": "choice",
+      "prompt": "Что означает 何回 в вопросе о поездках?",
+      "ja": "一か月に何回、船に乗りますか。",
+      "options": [
+        "Сколько раз",
+        "Как долго",
+        "Который час"
+      ],
+      "answers": [
+        "Сколько раз"
+      ],
+      "explanation": "何回（なんかい） спрашивает число повторов."
+    },
+    {
+      "id": "quantity-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "count",
+      "kind": "choice",
+      "prompt": "Какое чтение соответствует записи об одной бутылке?",
+      "ja": "牛乳を一本買います。",
+      "options": [
+        "いちほん",
+        "いっぽん",
+        "ひとつ"
+      ],
+      "answers": [
+        "いっぽん"
+      ],
+      "explanation": "一本 читается いっぽん. 本 подходит для бутылок."
+    },
+    {
+      "id": "quantity-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "count",
+      "kind": "input",
+      "prompt": "Впиши по-японски «четыре человека». Используй 人.",
+      "ja": "玄関に＿＿います。",
+      "answers": [
+        "四人",
+        "4人",
+        "よにん"
+      ],
+      "explanation": "四人 читается よにん."
+    },
+    {
+      "id": "quantity-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "duration",
+      "kind": "input",
+      "prompt": "Впиши длительность «четыре минуты». Используй 分.",
+      "ja": "バスを＿＿待ちます。",
+      "answers": [
+        "四分",
+        "4分",
+        "よんぷん"
+      ],
+      "explanation": "四分 читается よんぷん."
+    },
+    {
+      "id": "quantity-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "frequency",
+      "kind": "input",
+      "prompt": "Впиши «два раза». В японской строке уже указан период в неделю.",
+      "ja": "週に＿＿電話します。",
+      "answers": [
+        "二回",
+        "2回",
+        "にかい"
+      ],
+      "explanation": "二回 читается にかい и означает два раза."
+    },
+    {
+      "id": "quantity-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "count",
+      "kind": "input",
+      "prompt": "Впиши «шесть длинных предметов» с 本. Речь о ложках.",
+      "ja": "スプーンを＿＿買いました。",
+      "answers": [
+        "六本",
+        "6本",
+        "ろっぽん"
+      ],
+      "explanation": "六本 читается ろっぽん. В этом списке 本 считает продолговатые предметы."
+    },
+    {
+      "id": "quantity-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "duration",
+      "kind": "input",
+      "prompt": "Впиши длительность «один час» с 時間.",
+      "ja": "浜辺で＿＿遊びました。",
+      "answers": [
+        "一時間",
+        "1時間",
+        "いちじかん"
+      ],
+      "explanation": "一時間 читается いちじかん и выражает длительность."
+    },
+    {
+      "id": "quantity-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "frequency",
+      "kind": "input",
+      "prompt": "Впиши выражение «раз» после периода «за день». Используй 回.",
+      "ja": "一日に＿＿新聞を読みます。",
+      "answers": [
+        "一回",
+        "1回",
+        "いっかい"
+      ],
+      "explanation": "一回 читается いっかい. Один раз за день выражается 一日に一回."
+    }
+  ]
+}

@@ -1,0 +1,674 @@
+{
+  "version": "travel-start-v1",
+  "items": [
+    {
+      "id": "travel-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Куда сегодня направляется Юна?",
+      "ja": "ゆなさんは今日、港へ行きます。",
+      "options": [
+        "Из порта домой",
+        "В порт",
+        "На станцию"
+      ],
+      "answers": [
+        "В порт"
+      ],
+      "explanation": "港へ называет пункт назначения."
+    },
+    {
+      "id": "travel-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "transport",
+      "kind": "choice",
+      "prompt": "Как дедушка поедет в город?",
+      "ja": "祖父はバスで町へ行きます。",
+      "options": [
+        "На автобусе",
+        "На такси",
+        "Пешком"
+      ],
+      "answers": [
+        "На автобусе"
+      ],
+      "explanation": "バスで отвечает на вопрос о транспорте."
+    },
+    {
+      "id": "travel-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "companion",
+      "kind": "choice",
+      "prompt": "С кем Юки пойдёт домой?",
+      "ja": "ゆきさんは弟と帰ります。",
+      "options": [
+        "Со старшим братом",
+        "С младшим братом",
+        "Одна"
+      ],
+      "answers": [
+        "С младшим братом"
+      ],
+      "explanation": "弟と указывает, с кем Юки пойдёт домой."
+    },
+    {
+      "id": "travel-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Куда направляется поезд из объявления? 小倉 — Кокура.",
+      "ja": "この電車は小倉へ行きます。",
+      "options": [
+        "В Кокуру",
+        "Из Кокуры",
+        "В Осаку"
+      ],
+      "answers": [
+        "В Кокуру"
+      ],
+      "explanation": "へ после 小倉 обозначает направление."
+    },
+    {
+      "id": "travel-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "transport",
+      "kind": "choice",
+      "prompt": "Говорящий едет к младшей сестре. Какой транспорт он называет?",
+      "ja": "妹のうちへタクシーで行きます。",
+      "options": [
+        "Скоростной поезд",
+        "Велосипед",
+        "Такси"
+      ],
+      "answers": [
+        "Такси"
+      ],
+      "explanation": "Такси отмечено で. 妹のうちへ называет место."
+    },
+    {
+      "id": "travel-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "companion",
+      "kind": "choice",
+      "prompt": "Кто едет вместе с говорящим?",
+      "ja": "明日は木下さんと学校へ行きます。",
+      "options": [
+        "Учитель",
+        "Никто",
+        "Киносита"
+      ],
+      "answers": [
+        "Киносита"
+      ],
+      "explanation": "木下さんと означает «вместе с Киноситой»."
+    },
+    {
+      "id": "travel-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Заполни пропуск частицей направления. В субботу говорящий едет в Нару.",
+      "ja": "土曜日、奈良＿＿行きます。",
+      "options": [
+        "の",
+        "と",
+        "へ"
+      ],
+      "answers": [
+        "へ"
+      ],
+      "explanation": "Перед глаголом движения 奈良へ называет направление."
+    },
+    {
+      "id": "travel-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "transport",
+      "kind": "choice",
+      "prompt": "Ты вернулся на скоростном поезде. Какая частица стоит после транспорта?",
+      "ja": "新幹線＿＿帰りました。",
+      "options": [
+        "へ",
+        "と",
+        "で"
+      ],
+      "answers": [
+        "で"
+      ],
+      "explanation": "В 新幹線で частица で показывает средство поездки."
+    },
+    {
+      "id": "travel-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "companion",
+      "kind": "choice",
+      "prompt": "В школу ты идёшь вместе с Таро. Выбери частицу после имени.",
+      "ja": "太郎さん＿＿学校へ行きます。",
+      "options": [
+        "と",
+        "で",
+        "の"
+      ],
+      "answers": [
+        "と"
+      ],
+      "explanation": "と присоединяет имя спутника."
+    },
+    {
+      "id": "travel-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Какая реплика означает «В четверг я еду в Уэно»?",
+      "ja": "",
+      "options": [
+        "木曜日、上野から来ます。",
+        "木曜日、上野へ行きます。",
+        "木曜日、上野の駅です。"
+      ],
+      "answers": [
+        "木曜日、上野へ行きます。"
+      ],
+      "explanation": "上野へ обозначает пункт назначения, а 上野から — исходную точку."
+    },
+    {
+      "id": "travel-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "transport",
+      "kind": "choice",
+      "prompt": "Уточни, что родители ехали самолётом. Выбери транспорт с нужной частицей.",
+      "ja": "両親は＿＿来ました。",
+      "options": [
+        "飛行機へ",
+        "飛行機で",
+        "飛行機と"
+      ],
+      "answers": [
+        "飛行機で"
+      ],
+      "explanation": "飛行機で значит «на самолёте»."
+    },
+    {
+      "id": "travel-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "companion",
+      "kind": "choice",
+      "prompt": "Как узнать, кто поедет вместе с собеседником?",
+      "ja": "＿＿博物館へ行きますか。",
+      "options": [
+        "どこへ",
+        "何で",
+        "だれと"
+      ],
+      "answers": [
+        "だれと"
+      ],
+      "explanation": "だれと — вопрос о спутнике."
+    },
+    {
+      "id": "travel-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Как спросить, куда едет Аки?",
+      "ja": "あきさんは＿＿行きますか。",
+      "options": [
+        "どこへ",
+        "だれと",
+        "いつ"
+      ],
+      "answers": [
+        "どこへ"
+      ],
+      "explanation": "どこへ задаёт вопрос о направлении движения."
+    },
+    {
+      "id": "travel-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "transport",
+      "kind": "choice",
+      "prompt": "Сюда приехали не на автобусе, а на метро. Чем дополнить вторую реплику?",
+      "ja": "バスではありません。＿＿来ました。",
+      "options": [
+        "地下鉄で",
+        "地下鉄と",
+        "地下鉄へ"
+      ],
+      "answers": [
+        "地下鉄で"
+      ],
+      "explanation": "地下鉄で обозначает средство поездки."
+    },
+    {
+      "id": "travel-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "companion",
+      "kind": "choice",
+      "prompt": "В подписи к фотографии нужно сказать, что вы вернулись вместе с коллегой. Выбери фрагмент.",
+      "ja": "＿＿帰りました。",
+      "options": [
+        "同僚の",
+        "同僚へ",
+        "同僚と"
+      ],
+      "answers": [
+        "同僚と"
+      ],
+      "explanation": "同僚と называет коллегу как спутника."
+    },
+    {
+      "id": "travel-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Укажи цель движения с へ. Собеседник возвращается в Киото.",
+      "ja": "明日、京都＿＿帰ります。",
+      "options": [
+        "と",
+        "の",
+        "へ"
+      ],
+      "answers": [
+        "へ"
+      ],
+      "explanation": "京都へ показывает, куда человек возвращается."
+    },
+    {
+      "id": "travel-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "transport",
+      "kind": "choice",
+      "prompt": "Уточни транспорт, когда ответом служит «на корабле».",
+      "ja": "＿＿島へ行きますか。",
+      "options": [
+        "どこへ",
+        "何で",
+        "だれと"
+      ],
+      "answers": [
+        "何で"
+      ],
+      "explanation": "При вопросе о способе поездки 何で значит «на чём?»."
+    },
+    {
+      "id": "travel-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "companion",
+      "kind": "choice",
+      "prompt": "Скажи, что идёшь в кинотеатр со своей старшей сестрой. Выбери фрагмент.",
+      "ja": "＿＿映画館へ行きます。",
+      "options": [
+        "姉と",
+        "姉へ",
+        "姉の"
+      ],
+      "answers": [
+        "姉と"
+      ],
+      "explanation": "姉と указывает, что спутница — твоя старшая сестра."
+    },
+    {
+      "id": "travel-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "destination",
+      "kind": "input",
+      "prompt": "Сегодня работаем с частицей направления, которая произносится え. Какую кану надо вписать перед 行きます?",
+      "ja": "火曜日、学校＿＿行きます。",
+      "answers": [
+        "へ"
+      ],
+      "explanation": "Куда? 学校へ. Частица записывается へ, произносится え."
+    },
+    {
+      "id": "travel-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "transport",
+      "kind": "input",
+      "prompt": "Впиши одну кану после велосипеда. Речь о том, на чём Рэн ездит на работу.",
+      "ja": "れんさんは自転車＿＿会社へ行きます。",
+      "answers": [
+        "で"
+      ],
+      "explanation": "自転車で показывает средство поездки."
+    },
+    {
+      "id": "travel-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "companion",
+      "kind": "input",
+      "prompt": "Впиши одну кану. На станцию Ику идёт в компании учителя.",
+      "ja": "いくさんは先生＿＿駅へ行きます。",
+      "answers": [
+        "と"
+      ],
+      "explanation": "先生と определяет, с кем идёт Ику."
+    },
+    {
+      "id": "travel-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "destination",
+      "kind": "input",
+      "prompt": "Скажи, что завтра едешь в Фукуи. Впиши название города и частицу направления へ.",
+      "ja": "明日、＿＿行きます。",
+      "answers": [
+        "福井へ",
+        "ふくいへ"
+      ],
+      "explanation": "福井へ отмечает Фукуи как пункт назначения."
+    },
+    {
+      "id": "travel-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "transport",
+      "kind": "input",
+      "prompt": "Заполни пропуск словами «на ночном автобусе». «Ночной автобус» — 夜行バス（やこうバス）。",
+      "ja": "名古屋へ＿＿行きました。",
+      "answers": [
+        "夜行バスで",
+        "やこうバスで"
+      ],
+      "explanation": "夜行バスで указывает, каким транспортом человек добрался."
+    },
+    {
+      "id": "travel-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "companion",
+      "kind": "input",
+      "prompt": "Впиши «с младшей сестрой». Используй слово 妹（いもうと）。",
+      "ja": "きのう、＿＿帰りました。",
+      "answers": [
+        "妹と",
+        "いもうとと"
+      ],
+      "explanation": "После названия спутника ставится と."
+    },
+    {
+      "id": "travel-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Что в этой записке названо пунктом назначения?",
+      "ja": "銀行へ行きます。",
+      "options": [
+        "Почта",
+        "Больница",
+        "Банк"
+      ],
+      "answers": [
+        "Банк"
+      ],
+      "explanation": "銀行 читается ぎんこう и значит «банк»."
+    },
+    {
+      "id": "travel-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "transport",
+      "kind": "choice",
+      "prompt": "На каком транспорте говорящий ездит по средам?",
+      "ja": "水曜日は地下鉄で行きます。",
+      "options": [
+        "На метро",
+        "На самолёте",
+        "На лодке"
+      ],
+      "answers": [
+        "На метро"
+      ],
+      "explanation": "地下鉄（ちかてつ） — метро."
+    },
+    {
+      "id": "travel-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "companion",
+      "kind": "choice",
+      "prompt": "Кто в этой фразе едет вместе с говорящим?",
+      "ja": "友達と山へ行きます。",
+      "options": [
+        "Отец",
+        "Друг",
+        "Сосед"
+      ],
+      "answers": [
+        "Друг"
+      ],
+      "explanation": "友達（ともだち） — друг или друзья."
+    },
+    {
+      "id": "travel-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Какое место обозначает 空港 в плане поездки?",
+      "ja": "朝、空港へ行きます。",
+      "options": [
+        "Аэропорт",
+        "Морской порт",
+        "Железнодорожный вокзал"
+      ],
+      "answers": [
+        "Аэропорт"
+      ],
+      "explanation": "空港 читается くうこう и значит «аэропорт»."
+    },
+    {
+      "id": "travel-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "transport",
+      "kind": "choice",
+      "prompt": "Какой транспорт сегодня выбрали для пути к залу?",
+      "ja": "今日はタクシーでホールへ行きます。",
+      "options": [
+        "Автобус",
+        "Электричку",
+        "Такси"
+      ],
+      "answers": [
+        "Такси"
+      ],
+      "explanation": "タクシー означает «такси»."
+    },
+    {
+      "id": "travel-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "companion",
+      "kind": "choice",
+      "prompt": "С кем завтра отправляется ученик?",
+      "ja": "生徒は明日、家族と海へ行きます。",
+      "options": [
+        "С учителем",
+        "Один",
+        "С семьёй"
+      ],
+      "answers": [
+        "С семьёй"
+      ],
+      "explanation": "家族（かぞく） — семья, と обозначает спутников."
+    },
+    {
+      "id": "travel-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Секретарь говорит, куда едет утром. Как перевести 会社 здесь?",
+      "ja": "七時に会社へ行きます。",
+      "options": [
+        "Из офиса",
+        "В библиотеку",
+        "В офис"
+      ],
+      "answers": [
+        "В офис"
+      ],
+      "explanation": "会社へ буквально «в компанию», в этой ситуации — «в офис, на работу»."
+    },
+    {
+      "id": "travel-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "transport",
+      "kind": "choice",
+      "prompt": "Как учитель добирался до моста?",
+      "ja": "先生は自転車で橋へ行きました。",
+      "options": [
+        "На машине",
+        "На велосипеде",
+        "Пешком"
+      ],
+      "answers": [
+        "На велосипеде"
+      ],
+      "explanation": "自転車（じてんしゃ） — велосипед."
+    },
+    {
+      "id": "travel-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "companion",
+      "kind": "choice",
+      "prompt": "Как понять 一人で в рассказе про поездку в Кобе?",
+      "ja": "土曜日は一人で神戸へ行きます。",
+      "options": [
+        "Вдвоём с другом",
+        "На одном автобусе",
+        "Один, без спутника"
+      ],
+      "answers": [
+        "Один, без спутника"
+      ],
+      "explanation": "一人で（ひとりで） значит «один, самостоятельно»."
+    },
+    {
+      "id": "travel-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "destination",
+      "kind": "choice",
+      "prompt": "Куда сегодня направляется говорящий?",
+      "ja": "今日は本屋へ行きます。",
+      "options": [
+        "В библиотеку",
+        "В книжный магазин",
+        "В магазин одежды"
+      ],
+      "answers": [
+        "В книжный магазин"
+      ],
+      "explanation": "本屋（ほんや） — книжный магазин."
+    },
+    {
+      "id": "travel-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "destination",
+      "kind": "input",
+      "prompt": "Впиши по-японски «почта» (ゆうびんきょく), куда направляется Нана.",
+      "ja": "ななさんは＿＿へ行きます。",
+      "answers": [
+        "郵便局",
+        "ゆうびんきょく"
+      ],
+      "explanation": "郵便局（ゆうびんきょく） — почтовое отделение."
+    },
+    {
+      "id": "travel-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "transport",
+      "kind": "input",
+      "prompt": "Впиши по-японски «корабль» (ふね). Место назначения уже указано.",
+      "ja": "＿＿で港へ来ました。",
+      "answers": [
+        "船",
+        "ふね"
+      ],
+      "explanation": "船 читается ふね. 船で значит «на корабле»."
+    },
+    {
+      "id": "travel-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "companion",
+      "kind": "input",
+      "prompt": "Впиши «моя мать» (はは). Ты говоришь, что пришёл с ней.",
+      "ja": "＿＿と来ました。",
+      "answers": [
+        "母",
+        "はは"
+      ],
+      "explanation": "В разговоре о собственной матери перед собеседником можно сказать 母."
+    },
+    {
+      "id": "travel-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "transport",
+      "kind": "input",
+      "prompt": "Напиши слово «поезд» (でんしゃ). После него уже стоит частица транспорта.",
+      "ja": "＿＿で北の駅へ行きます。",
+      "answers": [
+        "電車",
+        "でんしゃ"
+      ],
+      "explanation": "電車（でんしゃ） — поезд, в частности электричка."
+    },
+    {
+      "id": "travel-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "companion",
+      "kind": "input",
+      "prompt": "Впиши «мой старший брат» (あに). Маршрут описан от твоего лица.",
+      "ja": "＿＿と岐阜へ行きます。",
+      "answers": [
+        "兄",
+        "あに"
+      ],
+      "explanation": "О своём старшем брате говорящему подходит 兄."
+    },
+    {
+      "id": "travel-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "destination",
+      "kind": "input",
+      "prompt": "Впиши «библиотека» (としょかん). Ты собираешься туда в воскресенье.",
+      "ja": "日曜日、＿＿へ行きます。",
+      "answers": [
+        "図書館",
+        "としょかん"
+      ],
+      "explanation": "図書館（としょかん） — библиотека."
+    }
+  ]
+}

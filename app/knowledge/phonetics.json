@@ -1,0 +1,639 @@
+{
+  "version": "phonetics-v4",
+  "pairs": [
+    {
+      "id": "a-length",
+      "title": "おばさん и おばあさん",
+      "focus": "Долгота гласного а",
+      "instructions": "Прослушайте слова и выделенный гласный. В おばあさん удерживайте «а» после «б» дольше. Остальные части слова произносите в обычном темпе.",
+      "words": [
+        {
+          "id": "obasan",
+          "ja": "おばさん",
+          "ru": "тётя",
+          "segment": [
+            405,
+            550
+          ],
+          "audio": {
+            "file": "phonetics-obasan.wav",
+            "durationMs": 1197,
+            "sha256": "481d9208aba5cfbcd9d4cc48408eda6637b6cbaa0efdb69d7ee863b320a05c87",
+            "transcript": "おばさん",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%B0%E3%81%95%E3%82%93.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-obasan-slow.wav",
+              "durationMs": 1549,
+              "sha256": "1057fe9ff7579c59fe92156314bd59e546e78a8d37422d09e45e383816897f2f"
+            },
+            "1.15": {
+              "file": "phonetics-obasan-fast.wav",
+              "durationMs": 985,
+              "sha256": "87abb6b8a66e9d3f98fb8865868bff4f86d82bf12d2b66ab0464299e41d5224f"
+            }
+          }
+        },
+        {
+          "id": "obaasan",
+          "ja": "おばあさん",
+          "ru": "бабушка",
+          "segment": [
+            440,
+            730
+          ],
+          "audio": {
+            "file": "phonetics-obaasan.wav",
+            "durationMs": 1371,
+            "sha256": "72a3c39345d2a3ec92d1d4d237b1829b4045f5a29d14f0be5df39437609b941a",
+            "transcript": "おばあさん",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E5%A9%86%E3%81%95%E3%82%93.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-obaasan-slow.wav",
+              "durationMs": 1792,
+              "sha256": "7b9babf57fa31752b1c8da4de35ccd58e882d863a7c4fbeaf72b07f47a3b17b5"
+            },
+            "1.15": {
+              "file": "phonetics-obaasan-fast.wav",
+              "durationMs": 1212,
+              "sha256": "0ba0e8cdb26c6c625b1f7cbf58060ec17eaeff4b812c12406a30898768c8da09"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "i-length",
+      "title": "おじさん и おじいさん",
+      "focus": "Долгота гласного и",
+      "instructions": "Сравните «и» в середине слов. В おじいさん гласный длится дольше. Повторите слово целиком, сохраняя различие в долготе.",
+      "words": [
+        {
+          "id": "ojisan",
+          "ja": "おじさん",
+          "ru": "дядя",
+          "segment": [
+            455,
+            575
+          ],
+          "audio": {
+            "file": "phonetics-ojisan.wav",
+            "durationMs": 1168,
+            "sha256": "4d5ccfc159df753afdd9ea9140a8d494bd407e4c915a48dda36f14ffffe887e2",
+            "transcript": "おじさん",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%95%E3%82%93.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-ojisan-slow.wav",
+              "durationMs": 1512,
+              "sha256": "a3032d43a3524357c7d6a4591e342aae7a5429aec4bda9fcc69f625437bb11a2"
+            },
+            "1.15": {
+              "file": "phonetics-ojisan-fast.wav",
+              "durationMs": 994,
+              "sha256": "dbb1f11b06b70d3895a9570af4692d66d6edc58b63f0ad92207c56f26f5d5776"
+            }
+          }
+        },
+        {
+          "id": "ojiisan",
+          "ja": "おじいさん",
+          "ru": "дедушка",
+          "segment": [
+            455,
+            695
+          ],
+          "audio": {
+            "file": "phonetics-ojiisan.wav",
+            "durationMs": 1301,
+            "sha256": "6aacbb5d122cf81d396057f5f3c2f86eb0a15676885d02795c1427fd2d8bf196",
+            "transcript": "おじいさん",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%84%E3%81%95%E3%82%93.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-ojiisan-slow.wav",
+              "durationMs": 1677,
+              "sha256": "146b57fca8c540e50986e9a7bafc1cbe9dcf651dbd9f9da75e8a24df91ed9a4f"
+            },
+            "1.15": {
+              "file": "phonetics-ojiisan-fast.wav",
+              "durationMs": 1102,
+              "sha256": "bb33c2a9aa68baeb148d0e7a63991dc2f24e89537cff1374eaae511a8a114b78"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "t-length",
+      "title": "おと и おっと",
+      "focus": "Смычка перед «т»",
+      "instructions": "Сравните паузу перед «т». В おっと задержите раскрытие смычки дольше, чем в おと. Затем произнесите второе «о».",
+      "words": [
+        {
+          "id": "oto",
+          "ja": "おと",
+          "ru": "звук",
+          "segment": [
+            395,
+            530
+          ],
+          "audio": {
+            "file": "phonetics-oto.wav",
+            "durationMs": 968,
+            "sha256": "cc075d0e1f31c6a91a85ffdfaae8a416ebe372c682be1c7ae54e8cbbe22080ba",
+            "transcript": "おと",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%9F%B3.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-oto-slow.wav",
+              "durationMs": 1224,
+              "sha256": "82b1b8c5bf57bbcddbf2c7429726e1e289a28c94f5343eae7ab3a20405859473"
+            },
+            "1.15": {
+              "file": "phonetics-oto-fast.wav",
+              "durationMs": 789,
+              "sha256": "756376f122fd0ca7510344b8db01e12658fef9e8a55d43c3a1aea92e69d275f1"
+            }
+          }
+        },
+        {
+          "id": "otto",
+          "ja": "おっと",
+          "ru": "муж",
+          "segment": [
+            400,
+            665
+          ],
+          "audio": {
+            "file": "phonetics-otto.wav",
+            "durationMs": 1096,
+            "sha256": "6ad634e4f90ed470e44c94df7a058007a58528d80f61ead278652864d62ed427",
+            "transcript": "おっと",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E5%A4%AB.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-otto-slow.wav",
+              "durationMs": 1430,
+              "sha256": "416b46eb61d79bb12110d18e82217fae08326a00037e76fe85afa8915a441390"
+            },
+            "1.15": {
+              "file": "phonetics-otto-fast.wav",
+              "durationMs": 971,
+              "sha256": "2bea58367d76e4ffe8afed6f98fac4fc5b9ebebe5c0b4c7e380ca84c930f9834"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "pitchExercises": [
+    {
+      "id": "ame-accent",
+      "kind": "word-accent",
+      "title": "雨 и 飴",
+      "focus": "あ → め",
+      "description": "Прослушайте два слова с чтением あめ. В образце «дождь» высота падает на め, в образце «конфета» она растёт. Повторите слово, сохраняя свой обычный голос.",
+      "words": [
+        {
+          "id": "ame-rain",
+          "surface": "雨",
+          "reading": "あめ",
+          "meaning": "дождь",
+          "direction": "fall",
+          "windows": [
+            [
+              285,
+              345
+            ],
+            [
+              510,
+              565
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-ame-rain.wav",
+            "durationMs": 891,
+            "sha256": "e8b13f3899262cce5c5baac092f9daa7517ddeec7091cc52fd7dd9350e269456",
+            "transcript": "雨",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%9B%A8.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        },
+        {
+          "id": "ame-candy",
+          "surface": "飴",
+          "reading": "あめ",
+          "meaning": "конфета",
+          "direction": "rise",
+          "windows": [
+            [
+              285,
+              355
+            ],
+            [
+              520,
+              600
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-ame-candy.wav",
+            "durationMs": 909,
+            "sha256": "105918aa6d7fc16bfdf8b86fef1fda56436dd52f1b81593503b714fcacfc2928",
+            "transcript": "飴",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%A3%B4.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hashi-accent",
+      "kind": "word-accent",
+      "title": "箸 и 橋",
+      "focus": "は → し",
+      "description": "Прослушайте слова с чтением はし. В образце «палочки» высота падает, в образце «мост» растёт. Здесь сравниваем две моры отдельно произнесённого слова.",
+      "words": [
+        {
+          "id": "hashi-chopsticks",
+          "surface": "箸",
+          "reading": "はし",
+          "meaning": "палочки для еды",
+          "direction": "fall",
+          "windows": [
+            [
+              270,
+              327
+            ],
+            [
+              540,
+              590
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-hashi-chopsticks.wav",
+            "durationMs": 883,
+            "sha256": "91ffcd09e95c67718bb241751bae9f8eb854b8ffd476f586ff0cf4709c09ac19",
+            "transcript": "箸",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E7%AE%B8.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        },
+        {
+          "id": "hashi-bridge",
+          "surface": "橋",
+          "reading": "はし",
+          "meaning": "мост",
+          "direction": "rise",
+          "windows": [
+            [
+              300,
+              360
+            ],
+            [
+              590,
+              655
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-hashi-bridge.wav",
+            "durationMs": 976,
+            "sha256": "f954a247d491315680190b118edb10a5b2bc695e125a210502b455e935a751f1",
+            "transcript": "橋",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E6%A9%8B.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "everyday-intonation",
+      "kind": "phrase-intonation",
+      "title": "Бытовой вопрос и сообщение",
+      "focus": "Движение голоса на конце фразы",
+      "description": "Сравните подъём в вопросе о шоколаде и снижение в сообщении о пожаре. Повторите всю выбранную фразу и послушайте, как меняется голос в конце.",
+      "words": [
+        {
+          "id": "chocolate-question",
+          "surface": "チョコの在庫あったかな？",
+          "reading": "チョコのざいこあったかな？",
+          "meaning": "Интересно, у нас ещё был шоколад?",
+          "direction": "rise",
+          "windows": [
+            [
+              1550,
+              1625
+            ],
+            [
+              1715,
+              1765
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-chocolate-question.wav",
+            "durationMs": 2375,
+            "sha256": "e9b7b67198aeb2911cee472bb582384d1d5cb7b7c778be6014d405eb0c7ae9c9",
+            "transcript": "チョコの在庫あったかな？",
+            "label": "Lami / Lux Japanese Speech Corpus · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lux Japanese Speech Corpus RECITATION324_060",
+            "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_060.wav",
+            "author": "Lami",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-chocolate-question-slow.wav",
+              "durationMs": 3148,
+              "sha256": "f106732e4518ca571c91fc7514833f3b15241b1215d7bae90d86801f2a565be6",
+              "windows": [
+                [
+                  2060,
+                  2163
+                ],
+                [
+                  2275,
+                  2325
+                ]
+              ]
+            },
+            "1.15": {
+              "file": "phonetics-chocolate-question-fast.wav",
+              "durationMs": 2081,
+              "sha256": "1682a85bc859dc58aa8d37ad7b70e45899ac913a8415986ef6b566e10d3f286f",
+              "windows": [
+                [
+                  1360,
+                  1425
+                ],
+                [
+                  1505,
+                  1555
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "id": "small-fire-statement",
+          "surface": "ボヤですんでよかった。",
+          "reading": "ボヤですんでよかった。",
+          "meaning": "Хорошо, что обошлось небольшим пожаром.",
+          "direction": "fall",
+          "windows": [
+            [
+              1520,
+              1565
+            ],
+            [
+              1587,
+              1640
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-small-fire-statement.wav",
+            "durationMs": 2250,
+            "sha256": "40d0b5972ddcdc37737b4671985559d5e974f06fc3a89c81a17d31a5f5c58dce",
+            "transcript": "ボヤですんでよかった。",
+            "label": "Lami / Lux Japanese Speech Corpus · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lux Japanese Speech Corpus RECITATION324_121",
+            "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_121.wav",
+            "author": "Lami",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-small-fire-statement-slow.wav",
+              "durationMs": 2970,
+              "sha256": "95ee55b90db209d7f6d6fb33b8cab79d6eb0b3fb8b0f7df7dc520a4d16a77053",
+              "windows": [
+                [
+                  2010,
+                  2070
+                ],
+                [
+                  2097,
+                  2163
+                ]
+              ]
+            },
+            "1.15": {
+              "file": "phonetics-small-fire-statement-fast.wav",
+              "durationMs": 1978,
+              "sha256": "b30397e58da2a475a4683b573e3f86a6617372f329cd49ddab772d6a8e9f1cf2",
+              "windows": [
+                [
+                  1325,
+                  1370
+                ],
+                [
+                  1392,
+                  1435
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "conversation-intonation",
+      "kind": "phrase-intonation",
+      "title": "Предположение и сообщение",
+      "focus": "Голос в финальной части реплики",
+      "description": "Повторите рассуждение о бейсболе или сообщение в офисе. В этих записях на конце слышны разные движения высоты. Сравнение касается конца выбранной реплики.",
+      "words": [
+        {
+          "id": "baseball-question",
+          "surface": "プロ野球はどのチームが優勝するだろう？",
+          "reading": "プロやきゅうはどのチームがゆうしょうするだろう？",
+          "meaning": "Какая команда выиграет чемпионат по профессиональному бейсболу?",
+          "direction": "rise",
+          "windows": [
+            [
+              2310,
+              2375
+            ],
+            [
+              2435,
+              2490
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-baseball-question.wav",
+            "durationMs": 3313,
+            "sha256": "ae50ad5efb1b01225014675aff9fb24b7d9fdce34db7d0b18d94891f032d44bf",
+            "transcript": "プロ野球はどのチームが優勝するだろう？",
+            "label": "Lami / Lux Japanese Speech Corpus · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lux Japanese Speech Corpus RECITATION324_229",
+            "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_229.wav",
+            "author": "Lami",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-baseball-question-slow.wav",
+              "durationMs": 4400,
+              "sha256": "c241ea497a52e037b8b1799f4ceaca5d54859b47580496632c2a4b060f8e0206",
+              "windows": [
+                [
+                  3065,
+                  3150
+                ],
+                [
+                  3230,
+                  3303
+                ]
+              ]
+            },
+            "1.15": {
+              "file": "phonetics-baseball-question-fast.wav",
+              "durationMs": 2882,
+              "sha256": "a015712ae044836280ede2d70b53f3561d32b10140d90e6d4b697f3b960dea4a",
+              "windows": [
+                [
+                  2005,
+                  2070
+                ],
+                [
+                  2130,
+                  2175
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "id": "office-statement",
+          "surface": "社長からの指示です。",
+          "reading": "しゃちょうからのしじです。",
+          "meaning": "Это указание директора.",
+          "direction": "fall",
+          "windows": [
+            [
+              1570,
+              1630
+            ],
+            [
+              1722,
+              1780
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-office-statement.wav",
+            "durationMs": 2500,
+            "sha256": "7146dd3c20cf645b4494e8e87cdd69c0e92185c486231f86d11dd08fa9d64556",
+            "transcript": "社長からの指示です。",
+            "label": "Lami / Lux Japanese Speech Corpus · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lux Japanese Speech Corpus RECITATION324_049",
+            "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_049.wav",
+            "author": "Lami",
+            "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-office-statement-slow.wav",
+              "durationMs": 3317,
+              "sha256": "8270738d1d1ec920bba7649c9d54f005608fa701a1b39a6824c022a4dd65a433",
+              "windows": [
+                [
+                  2080,
+                  2155
+                ],
+                [
+                  2273,
+                  2360
+                ]
+              ]
+            },
+            "1.15": {
+              "file": "phonetics-office-statement-fast.wav",
+              "durationMs": 2189,
+              "sha256": "6273b97559cedae37aa6b325948c60122f9d065ff7cd0e463a8f07b6f680495a",
+              "windows": [
+                [
+                  1375,
+                  1425
+                ],
+                [
+                  1507,
+                  1555
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

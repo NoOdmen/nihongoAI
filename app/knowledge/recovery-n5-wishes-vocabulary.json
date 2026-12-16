@@ -1,0 +1,101 @@
+{
+  "version": "recovery-n5-wishes-vocabulary-v1",
+  "questions": [
+    {
+      "id": "recovery-n5-wishes-vocabulary-stamps",
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "vocabulary",
+      "kind": "choice",
+      "prompt": "Ты хочешь купить почтовые марки для конвертов. Какое слово назовёт нужную вещь?",
+      "ja": "",
+      "options": [
+        "切手",
+        "切符",
+        "地図"
+      ],
+      "answers": [
+        "切手"
+      ],
+      "explanation": "切手 — почтовая марка. 切符 — билет. 地図 — карта."
+    },
+    {
+      "id": "recovery-n5-wishes-vocabulary-send-parcel",
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "vocabulary",
+      "kind": "choice",
+      "prompt": "Ты идёшь с готовой посылкой, чтобы её отправить. Какое место подойдёт?",
+      "ja": "",
+      "options": [
+        "映画館",
+        "図書館",
+        "郵便局"
+      ],
+      "answers": [
+        "郵便局"
+      ],
+      "explanation": "郵便局 — почта, где можно отправить посылку. 映画館 — кинотеатр, 図書館 — библиотека."
+    },
+    {
+      "id": "recovery-n5-wishes-vocabulary-borrow-umbrella",
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "vocabulary",
+      "kind": "choice",
+      "prompt": "Ты хочешь взять зонт у дежурного и вернуть его после прогулки. Чем закончишь фразу?",
+      "ja": "かさを＿＿です。",
+      "options": [
+        "買いたい",
+        "借りたい",
+        "売りたい"
+      ],
+      "answers": [
+        "借りたい"
+      ],
+      "explanation": "借りる — взять у кого-либо на время. 買う — купить, 売る — продать."
+    },
+    {
+      "id": "recovery-n5-wishes-vocabulary-watch-movie",
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "vocabulary",
+      "kind": "choice",
+      "prompt": "Ты идёшь в кинотеатр посмотреть фильм. Какую цель назовёшь?",
+      "ja": "映画館へ映画を＿＿行きます。",
+      "options": [
+        "作りに",
+        "撮りに",
+        "見に"
+      ],
+      "answers": [
+        "見に"
+      ],
+      "explanation": "映画を見る — смотреть фильм. 映画を撮る — снимать фильм. Для цели «посмотреть» подходит 見に."
+    }
+  ],
+  "blocks": [
+    {
+      "id": "practice-n5-wishes-vocabulary",
+      "topicId": "n5-wishes-and-purpose",
+      "skillId": "vocabulary",
+      "title": "Выбрать слова для желания и цели похода",
+      "explanation": "Подбери слово под действие. 買う — купить, 借りる — взять на время, 貸す — дать кому-то на время, 返す — вернуть. Запомни сочетания 辞書を借りる «взять словарь на время», 手紙を出す «отправить письмо», 写真を撮る «сделать снимок» и 友だちに会う «встретиться с другом». Для места проверь, куда именно человек собирается: 郵便局 «почта», 図書館 «библиотека», 市場 «рынок».",
+      "example": {
+        "ja": "図書館へ辞書を借りに行きます。",
+        "ru": "Пойду в библиотеку взять словарь на время."
+      },
+      "exercise": {
+        "id": "practice-n5-wishes-vocabulary-exercise",
+        "kind": "choice",
+        "prompt": "Ты уже прочитал взятую в библиотеке книгу. Сегодня идёшь сдать её обратно. Какое действие назовёшь?",
+        "ja": "図書館へ本を＿＿行きます。",
+        "options": [
+          "買いに",
+          "返しに",
+          "借りに"
+        ],
+        "answers": [
+          "返しに"
+        ],
+        "explanation": "返す — возвращать. В цели похода 返します превращается в 返しに."
+      }
+    }
+  ]
+}

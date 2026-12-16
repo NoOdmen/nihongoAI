@@ -1,0 +1,1123 @@
+{
+  "version": "foundations-reading-v1",
+  "units": [
+    {
+      "id": "hiragana-row-k",
+      "title": "Ряд K хираганы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.",
+      "examples": [
+        {
+          "ja": "か",
+          "reading": "ka"
+        },
+        {
+          "ja": "き",
+          "reading": "ki"
+        },
+        {
+          "ja": "く",
+          "reading": "ku"
+        },
+        {
+          "ja": "け",
+          "reading": "ke"
+        },
+        {
+          "ja": "こ",
+          "reading": "ko"
+        }
+      ],
+      "probeId": "hiragana-row-k-probe",
+      "exercises": [
+        {
+          "id": "hiragana-row-k-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки хираганы в заданном порядке, слитно.",
+          "ja": "ke · ka · ko · ki · ku",
+          "answers": [
+            "けかこきく"
+          ],
+          "explanation": "ke → け · ka → か · ko → こ · ki → き · ku → く.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "hiragana-row-k-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки хираганы в новом порядке, слитно.",
+          "ja": "ku · ki · ke · ko · ka",
+          "answers": [
+            "くきけこか"
+          ],
+          "explanation": "ku → く · ki → き · ke → け · ko → こ · ka → か.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "hiragana-row-s",
+      "title": "Ряд S хираганы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nし и シ читаются shi.",
+      "examples": [
+        {
+          "ja": "さ",
+          "reading": "sa"
+        },
+        {
+          "ja": "し",
+          "reading": "shi"
+        },
+        {
+          "ja": "す",
+          "reading": "su"
+        },
+        {
+          "ja": "せ",
+          "reading": "se"
+        },
+        {
+          "ja": "そ",
+          "reading": "so"
+        }
+      ],
+      "probeId": "hiragana-row-s-probe",
+      "exercises": [
+        {
+          "id": "hiragana-row-s-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки хираганы в заданном порядке, слитно.",
+          "ja": "so · shi · sa · su · se",
+          "answers": [
+            "そしさすせ"
+          ],
+          "explanation": "so → そ · shi → し · sa → さ · su → す · se → せ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "hiragana-row-s-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки хираганы в новом порядке, слитно.",
+          "ja": "se · su · so · sa · shi",
+          "answers": [
+            "せすそさし"
+          ],
+          "explanation": "se → せ · su → す · so → そ · sa → さ · shi → し.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "hiragana-row-t",
+      "title": "Ряд T хираганы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nち и チ читаются chi, а つ и ツ — tsu.",
+      "examples": [
+        {
+          "ja": "た",
+          "reading": "ta"
+        },
+        {
+          "ja": "ち",
+          "reading": "chi"
+        },
+        {
+          "ja": "つ",
+          "reading": "tsu"
+        },
+        {
+          "ja": "て",
+          "reading": "te"
+        },
+        {
+          "ja": "と",
+          "reading": "to"
+        }
+      ],
+      "probeId": "hiragana-row-t-probe",
+      "exercises": [
+        {
+          "id": "hiragana-row-t-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки хираганы в заданном порядке, слитно.",
+          "ja": "tsu · ta · te · chi · to",
+          "answers": [
+            "つたてちと"
+          ],
+          "explanation": "tsu → つ · ta → た · te → て · chi → ち · to → と.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "hiragana-row-t-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки хираганы в новом порядке, слитно.",
+          "ja": "to · chi · te · tsu · ta",
+          "answers": [
+            "とちてつた"
+          ],
+          "explanation": "to → と · chi → ち · te → て · tsu → つ · ta → た.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "hiragana-row-n",
+      "title": "Ряд N хираганы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.",
+      "examples": [
+        {
+          "ja": "な",
+          "reading": "na"
+        },
+        {
+          "ja": "に",
+          "reading": "ni"
+        },
+        {
+          "ja": "ぬ",
+          "reading": "nu"
+        },
+        {
+          "ja": "ね",
+          "reading": "ne"
+        },
+        {
+          "ja": "の",
+          "reading": "no"
+        }
+      ],
+      "probeId": "hiragana-row-n-probe",
+      "exercises": [
+        {
+          "id": "hiragana-row-n-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки хираганы в заданном порядке, слитно.",
+          "ja": "nu · no · ni · na · ne",
+          "answers": [
+            "ぬのになね"
+          ],
+          "explanation": "nu → ぬ · no → の · ni → に · na → な · ne → ね.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "hiragana-row-n-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки хираганы в новом порядке, слитно.",
+          "ja": "ni · ne · na · no · nu",
+          "answers": [
+            "にねなのぬ"
+          ],
+          "explanation": "ni → に · ne → ね · na → な · no → の · nu → ぬ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "hiragana-row-h",
+      "title": "Ряд H хираганы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nふ и フ записывают латиницей как fu.",
+      "examples": [
+        {
+          "ja": "は",
+          "reading": "ha"
+        },
+        {
+          "ja": "ひ",
+          "reading": "hi"
+        },
+        {
+          "ja": "ふ",
+          "reading": "fu"
+        },
+        {
+          "ja": "へ",
+          "reading": "he"
+        },
+        {
+          "ja": "ほ",
+          "reading": "ho"
+        }
+      ],
+      "probeId": "hiragana-row-h-probe",
+      "exercises": [
+        {
+          "id": "hiragana-row-h-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки хираганы в заданном порядке, слитно.",
+          "ja": "ho · he · hi · fu · ha",
+          "answers": [
+            "ほへひふは"
+          ],
+          "explanation": "ho → ほ · he → へ · hi → ひ · fu → ふ · ha → は.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "hiragana-row-h-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки хираганы в новом порядке, слитно.",
+          "ja": "hi · fu · ho · ha · he",
+          "answers": [
+            "ひふほはへ"
+          ],
+          "explanation": "hi → ひ · fu → ふ · ho → ほ · ha → は · he → へ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "hiragana-row-m",
+      "title": "Ряд M хираганы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.",
+      "examples": [
+        {
+          "ja": "ま",
+          "reading": "ma"
+        },
+        {
+          "ja": "み",
+          "reading": "mi"
+        },
+        {
+          "ja": "む",
+          "reading": "mu"
+        },
+        {
+          "ja": "め",
+          "reading": "me"
+        },
+        {
+          "ja": "も",
+          "reading": "mo"
+        }
+      ],
+      "probeId": "hiragana-row-m-probe",
+      "exercises": [
+        {
+          "id": "hiragana-row-m-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки хираганы в заданном порядке, слитно.",
+          "ja": "mo · me · ma · mi · mu",
+          "answers": [
+            "もめまみむ"
+          ],
+          "explanation": "mo → も · me → め · ma → ま · mi → み · mu → む.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "hiragana-row-m-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки хираганы в новом порядке, слитно.",
+          "ja": "ma · mu · me · mo · mi",
+          "answers": [
+            "まむめもみ"
+          ],
+          "explanation": "ma → ま · mu → む · me → め · mo → も · mi → み.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "hiragana-row-y",
+      "title": "Ряд Y хираганы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nВ современном базовом ряду Y три знака.",
+      "examples": [
+        {
+          "ja": "や",
+          "reading": "ya"
+        },
+        {
+          "ja": "ゆ",
+          "reading": "yu"
+        },
+        {
+          "ja": "よ",
+          "reading": "yo"
+        }
+      ],
+      "probeId": "hiragana-row-y-probe",
+      "exercises": [
+        {
+          "id": "hiragana-row-y-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки хираганы в заданном порядке, слитно.",
+          "ja": "yo · ya · yu",
+          "answers": [
+            "よやゆ"
+          ],
+          "explanation": "yo → よ · ya → や · yu → ゆ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "hiragana-row-y-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки хираганы в новом порядке, слитно.",
+          "ja": "yu · yo · ya",
+          "answers": [
+            "ゆよや"
+          ],
+          "explanation": "yu → ゆ · yo → よ · ya → や.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "hiragana-row-r",
+      "title": "Ряд R хираганы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.",
+      "examples": [
+        {
+          "ja": "ら",
+          "reading": "ra"
+        },
+        {
+          "ja": "り",
+          "reading": "ri"
+        },
+        {
+          "ja": "る",
+          "reading": "ru"
+        },
+        {
+          "ja": "れ",
+          "reading": "re"
+        },
+        {
+          "ja": "ろ",
+          "reading": "ro"
+        }
+      ],
+      "probeId": "hiragana-row-r-probe",
+      "exercises": [
+        {
+          "id": "hiragana-row-r-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки хираганы в заданном порядке, слитно.",
+          "ja": "re · ro · ri · ra · ru",
+          "answers": [
+            "れろりらる"
+          ],
+          "explanation": "re → れ · ro → ろ · ri → り · ra → ら · ru → る.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "hiragana-row-r-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки хираганы в новом порядке, слитно.",
+          "ja": "ru · re · ra · ro · ri",
+          "answers": [
+            "るれらろり"
+          ],
+          "explanation": "ru → る · re → れ · ra → ら · ro → ろ · ri → り.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "hiragana-row-w-n",
+      "title": "Ряд W и отдельное N хираганы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nを и ヲ обычно произносятся как o. Чтобы получить этот знак при вводе латиницей, наберите wo. Для отдельного ん или ン используйте nn.",
+      "examples": [
+        {
+          "ja": "わ",
+          "reading": "wa"
+        },
+        {
+          "ja": "を",
+          "reading": "o",
+          "meaning": "Обычно произносится o. Для ввода наберите wo."
+        },
+        {
+          "ja": "ん",
+          "reading": "n",
+          "meaning": "Отдельное n. Для ввода наберите nn."
+        }
+      ],
+      "probeId": "hiragana-row-w-n-probe",
+      "exercises": [
+        {
+          "id": "hiragana-row-w-n-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки хираганы по подсказкам для японского ввода, слитно.",
+          "ja": "nn · wo · wa",
+          "answers": [
+            "んをわ"
+          ],
+          "explanation": "nn → ん · wo → を · wa → わ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "hiragana-row-w-n-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки хираганы по новым подсказкам для японского ввода, слитно.",
+          "ja": "wa · nn · wo",
+          "answers": [
+            "わんを"
+          ],
+          "explanation": "wa → わ · nn → ん · wo → を.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "katakana-row-k",
+      "title": "Ряд K катаканы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.",
+      "examples": [
+        {
+          "ja": "カ",
+          "reading": "ka"
+        },
+        {
+          "ja": "キ",
+          "reading": "ki"
+        },
+        {
+          "ja": "ク",
+          "reading": "ku"
+        },
+        {
+          "ja": "ケ",
+          "reading": "ke"
+        },
+        {
+          "ja": "コ",
+          "reading": "ko"
+        }
+      ],
+      "probeId": "katakana-row-k-probe",
+      "exercises": [
+        {
+          "id": "katakana-row-k-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки катаканы в заданном порядке, слитно.",
+          "ja": "ki · ku · ke · ka · ko",
+          "answers": [
+            "キクケカコ"
+          ],
+          "explanation": "ki → キ · ku → ク · ke → ケ · ka → カ · ko → コ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "katakana-row-k-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки катаканы в новом порядке, слитно.",
+          "ja": "ko · ka · ku · ki · ke",
+          "answers": [
+            "コカクキケ"
+          ],
+          "explanation": "ko → コ · ka → カ · ku → ク · ki → キ · ke → ケ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "katakana-row-s",
+      "title": "Ряд S катаканы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nし и シ читаются shi.",
+      "examples": [
+        {
+          "ja": "サ",
+          "reading": "sa"
+        },
+        {
+          "ja": "シ",
+          "reading": "shi"
+        },
+        {
+          "ja": "ス",
+          "reading": "su"
+        },
+        {
+          "ja": "セ",
+          "reading": "se"
+        },
+        {
+          "ja": "ソ",
+          "reading": "so"
+        }
+      ],
+      "probeId": "katakana-row-s-probe",
+      "exercises": [
+        {
+          "id": "katakana-row-s-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки катаканы в заданном порядке, слитно.",
+          "ja": "su · se · so · shi · sa",
+          "answers": [
+            "スセソシサ"
+          ],
+          "explanation": "su → ス · se → セ · so → ソ · shi → シ · sa → サ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "katakana-row-s-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки катаканы в новом порядке, слитно.",
+          "ja": "sa · shi · se · su · so",
+          "answers": [
+            "サシセスソ"
+          ],
+          "explanation": "sa → サ · shi → シ · se → セ · su → ス · so → ソ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "katakana-row-t",
+      "title": "Ряд T катаканы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nち и チ читаются chi, а つ и ツ — tsu.",
+      "examples": [
+        {
+          "ja": "タ",
+          "reading": "ta"
+        },
+        {
+          "ja": "チ",
+          "reading": "chi"
+        },
+        {
+          "ja": "ツ",
+          "reading": "tsu"
+        },
+        {
+          "ja": "テ",
+          "reading": "te"
+        },
+        {
+          "ja": "ト",
+          "reading": "to"
+        }
+      ],
+      "probeId": "katakana-row-t-probe",
+      "exercises": [
+        {
+          "id": "katakana-row-t-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки катаканы в заданном порядке, слитно.",
+          "ja": "chi · to · tsu · ta · te",
+          "answers": [
+            "チトツタテ"
+          ],
+          "explanation": "chi → チ · to → ト · tsu → ツ · ta → タ · te → テ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "katakana-row-t-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки катаканы в новом порядке, слитно.",
+          "ja": "tsu · ta · to · chi · te",
+          "answers": [
+            "ツタトチテ"
+          ],
+          "explanation": "tsu → ツ · ta → タ · to → ト · chi → チ · te → テ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "katakana-row-n",
+      "title": "Ряд N катаканы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.",
+      "examples": [
+        {
+          "ja": "ナ",
+          "reading": "na"
+        },
+        {
+          "ja": "ニ",
+          "reading": "ni"
+        },
+        {
+          "ja": "ヌ",
+          "reading": "nu"
+        },
+        {
+          "ja": "ネ",
+          "reading": "ne"
+        },
+        {
+          "ja": "ノ",
+          "reading": "no"
+        }
+      ],
+      "probeId": "katakana-row-n-probe",
+      "exercises": [
+        {
+          "id": "katakana-row-n-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки катаканы в заданном порядке, слитно.",
+          "ja": "na · ne · nu · no · ni",
+          "answers": [
+            "ナネヌノニ"
+          ],
+          "explanation": "na → ナ · ne → ネ · nu → ヌ · no → ノ · ni → ニ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "katakana-row-n-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки катаканы в новом порядке, слитно.",
+          "ja": "no · nu · ni · ne · na",
+          "answers": [
+            "ノヌニネナ"
+          ],
+          "explanation": "no → ノ · nu → ヌ · ni → ニ · ne → ネ · na → ナ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "katakana-row-h",
+      "title": "Ряд H катаканы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nふ и フ записывают латиницей как fu.",
+      "examples": [
+        {
+          "ja": "ハ",
+          "reading": "ha"
+        },
+        {
+          "ja": "ヒ",
+          "reading": "hi"
+        },
+        {
+          "ja": "フ",
+          "reading": "fu"
+        },
+        {
+          "ja": "ヘ",
+          "reading": "he"
+        },
+        {
+          "ja": "ホ",
+          "reading": "ho"
+        }
+      ],
+      "probeId": "katakana-row-h-probe",
+      "exercises": [
+        {
+          "id": "katakana-row-h-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки катаканы в заданном порядке, слитно.",
+          "ja": "fu · ha · ho · he · hi",
+          "answers": [
+            "フハホヘヒ"
+          ],
+          "explanation": "fu → フ · ha → ハ · ho → ホ · he → ヘ · hi → ヒ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "katakana-row-h-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки катаканы в новом порядке, слитно.",
+          "ja": "ha · he · hi · fu · ho",
+          "answers": [
+            "ハヘヒフホ"
+          ],
+          "explanation": "ha → ハ · he → ヘ · hi → ヒ · fu → フ · ho → ホ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "katakana-row-m",
+      "title": "Ряд M катаканы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.",
+      "examples": [
+        {
+          "ja": "マ",
+          "reading": "ma"
+        },
+        {
+          "ja": "ミ",
+          "reading": "mi"
+        },
+        {
+          "ja": "ム",
+          "reading": "mu"
+        },
+        {
+          "ja": "メ",
+          "reading": "me"
+        },
+        {
+          "ja": "モ",
+          "reading": "mo"
+        }
+      ],
+      "probeId": "katakana-row-m-probe",
+      "exercises": [
+        {
+          "id": "katakana-row-m-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки катаканы в заданном порядке, слитно.",
+          "ja": "mi · mu · mo · me · ma",
+          "answers": [
+            "ミムモメマ"
+          ],
+          "explanation": "mi → ミ · mu → ム · mo → モ · me → メ · ma → マ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "katakana-row-m-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки катаканы в новом порядке, слитно.",
+          "ja": "mo · mi · ma · mu · me",
+          "answers": [
+            "モミマムメ"
+          ],
+          "explanation": "mo → モ · mi → ミ · ma → マ · mu → ム · me → メ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "katakana-row-y",
+      "title": "Ряд Y катаканы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nВ современном базовом ряду Y три знака.",
+      "examples": [
+        {
+          "ja": "ヤ",
+          "reading": "ya"
+        },
+        {
+          "ja": "ユ",
+          "reading": "yu"
+        },
+        {
+          "ja": "ヨ",
+          "reading": "yo"
+        }
+      ],
+      "probeId": "katakana-row-y-probe",
+      "exercises": [
+        {
+          "id": "katakana-row-y-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки катаканы в заданном порядке, слитно.",
+          "ja": "yo · ya · yu",
+          "answers": [
+            "ヨヤユ"
+          ],
+          "explanation": "yo → ヨ · ya → ヤ · yu → ユ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "katakana-row-y-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки катаканы в новом порядке, слитно.",
+          "ja": "yu · yo · ya",
+          "answers": [
+            "ユヨヤ"
+          ],
+          "explanation": "yu → ユ · yo → ヨ · ya → ヤ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "katakana-row-r",
+      "title": "Ряд R катаканы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.",
+      "examples": [
+        {
+          "ja": "ラ",
+          "reading": "ra"
+        },
+        {
+          "ja": "リ",
+          "reading": "ri"
+        },
+        {
+          "ja": "ル",
+          "reading": "ru"
+        },
+        {
+          "ja": "レ",
+          "reading": "re"
+        },
+        {
+          "ja": "ロ",
+          "reading": "ro"
+        }
+      ],
+      "probeId": "katakana-row-r-probe",
+      "exercises": [
+        {
+          "id": "katakana-row-r-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки катаканы в заданном порядке, слитно.",
+          "ja": "ra · ru · re · ro · ri",
+          "answers": [
+            "ラルレロリ"
+          ],
+          "explanation": "ra → ラ · ru → ル · re → レ · ro → ロ · ri → リ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "katakana-row-r-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки катаканы в новом порядке, слитно.",
+          "ja": "ro · ri · ru · re · ra",
+          "answers": [
+            "ロリルレラ"
+          ],
+          "explanation": "ro → ロ · ri → リ · ru → ル · re → レ · ra → ラ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "katakana-row-w-n",
+      "title": "Ряд W и отдельное N катаканы",
+      "intro": "Сопоставьте знак и его запись латиницей. Прочитайте ряд, затем наберите знаки в порядке из задания.\nを и ヲ обычно произносятся как o. Чтобы получить этот знак при вводе латиницей, наберите wo. Для отдельного ん или ン используйте nn.",
+      "examples": [
+        {
+          "ja": "ワ",
+          "reading": "wa"
+        },
+        {
+          "ja": "ヲ",
+          "reading": "o",
+          "meaning": "Обычно произносится o. Для ввода наберите wo."
+        },
+        {
+          "ja": "ン",
+          "reading": "n",
+          "meaning": "Отдельное n. Для ввода наберите nn."
+        }
+      ],
+      "probeId": "katakana-row-w-n-probe",
+      "exercises": [
+        {
+          "id": "katakana-row-w-n-probe",
+          "kind": "input",
+          "prompt": "Короткая проба. Введите знаки катаканы по подсказкам для японского ввода, слитно.",
+          "ja": "nn · wo · wa",
+          "answers": [
+            "ンヲワ"
+          ],
+          "explanation": "nn → ン · wo → ヲ · wa → ワ.",
+          "answerLanguage": "ja"
+        },
+        {
+          "id": "katakana-row-w-n-practice",
+          "kind": "input",
+          "prompt": "По таблице наберите знаки катаканы по новым подсказкам для японского ввода, слитно.",
+          "ja": "wa · nn · wo",
+          "answers": [
+            "ワンヲ"
+          ],
+          "explanation": "wa → ワ · nn → ン · wo → ヲ.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "reading-kana-words",
+      "title": "Первые слова из каны",
+      "intro": "Читайте слово по знакам слева направо, затем произнесите его целиком. Для японского ввода переключите клавиатуру на ひらがな или カタカナ. При вводе катаканы в режиме хираганы можно выбрать катакану среди вариантов преобразования.",
+      "examples": [
+        {
+          "ja": "さかな",
+          "reading": "sakana",
+          "meaning": "рыба",
+          "breakdown": "さ (sa) · か (ka) · な (na)"
+        },
+        {
+          "ja": "カメラ",
+          "reading": "kamera",
+          "meaning": "фотоаппарат, камера",
+          "breakdown": "カ (ka) · メ (me) · ラ (ra)"
+        },
+        {
+          "ja": "ミルク",
+          "reading": "miruku",
+          "meaning": "молоко",
+          "breakdown": "ミ (mi) · ル (ru) · ク (ku)"
+        },
+        {
+          "ja": "えき",
+          "reading": "eki",
+          "meaning": "станция",
+          "breakdown": "え (e) · き (ki)",
+          "audioTerm": "駅"
+        }
+      ],
+      "exercises": [
+        {
+          "id": "reading-kana-words-read",
+          "kind": "input",
+          "prompt": "Прочитайте это слово и запишите чтение латиницей слитно.",
+          "ja": "こころ",
+          "answers": [
+            "kokoro"
+          ],
+          "explanation": "こ (ko) · こ (ko) · ろ (ro). こころ — сердце, душа.",
+          "answerLanguage": "en"
+        },
+        {
+          "id": "reading-kana-words-type",
+          "kind": "input",
+          "prompt": "Наберите слово катаканой. При вводе латиницей используйте японскую клавиатуру.",
+          "ja": "hoteru",
+          "answers": [
+            "ホテル"
+          ],
+          "explanation": "ホ (ho) · テ (te) · ル (ru). ホテル — гостиница.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "reading-small-tsu",
+      "title": "Маленькие っ и ッ",
+      "intro": "Перед согласной маленькие っ и ッ занимают отдельную долю и показывают удвоение следующего согласного. Сравните おと и おっと. Для ввода часто достаточно удвоить следующую согласную, например t в otto.",
+      "examples": [
+        {
+          "ja": "おと",
+          "reading": "oto",
+          "meaning": "звук",
+          "breakdown": "お (o) · と (to)"
+        },
+        {
+          "ja": "おっと",
+          "reading": "otto",
+          "meaning": "муж",
+          "breakdown": "お (o) · っ (пауза перед t) · と (to)"
+        },
+        {
+          "ja": "カット",
+          "reading": "katto",
+          "meaning": "стрижка, укорочение",
+          "breakdown": "カ (ka) · ッ (пауза перед t) · ト (to)"
+        }
+      ],
+      "exercises": [
+        {
+          "id": "reading-small-tsu-read",
+          "kind": "input",
+          "prompt": "Прочитайте слово. Введите чтение латиницей, удвоив согласную после маленькой っ.",
+          "ja": "さっか",
+          "answers": [
+            "sakka"
+          ],
+          "explanation": "さ (sa) · っ (пауза перед k) · か (ka). さっか — писатель.",
+          "answerLanguage": "en"
+        },
+        {
+          "id": "reading-small-tsu-type",
+          "kind": "input",
+          "prompt": "Наберите слово катаканой с маленькой ッ.",
+          "ja": "chiketto",
+          "answers": [
+            "チケット"
+          ],
+          "explanation": "チ (chi) · ケ (ke) · ッ (пауза перед t) · ト (to). チケット — билет.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "reading-small-y",
+      "title": "Маленькие ゃ, ゅ, ょ и ャ, ュ, ョ",
+      "intro": "В сочетаниях вроде きゃ и シャ маленькие ゃ, ゅ, ょ и ャ, ュ, ョ объединяются с предыдущим знаком в одну долю. Сравните きゃ (kya) и きや (ki, ya). Запись shi, chi или ji меняется, например しゃ — sha, а チャ — cha.",
+      "examples": [
+        {
+          "ja": "きゃく",
+          "reading": "kyaku",
+          "meaning": "гость, клиент",
+          "breakdown": "きゃ (kya) · く (ku)"
+        },
+        {
+          "ja": "しゅみ",
+          "reading": "shumi",
+          "meaning": "хобби",
+          "breakdown": "しゅ (shu) · み (mi)"
+        },
+        {
+          "ja": "シャツ",
+          "reading": "shatsu",
+          "meaning": "рубашка",
+          "breakdown": "シャ (sha) · ツ (tsu)"
+        },
+        {
+          "ja": "としょかん",
+          "reading": "toshokan",
+          "meaning": "библиотека",
+          "breakdown": "と (to) · しょ (sho) · か (ka) · ん (n)",
+          "audioTerm": "図書館"
+        }
+      ],
+      "exercises": [
+        {
+          "id": "reading-small-y-read",
+          "kind": "input",
+          "prompt": "Прочитайте полностью и запишите чтение слитно латиницей.",
+          "ja": "しゃしん",
+          "answers": [
+            "shashin"
+          ],
+          "explanation": "しゃ (sha) · し (shi) · ん (n). しゃしん — фотография.",
+          "answerLanguage": "en"
+        },
+        {
+          "id": "reading-small-y-type",
+          "kind": "input",
+          "prompt": "Наберите слово катаканой. Следите за размером ャ.",
+          "ja": "chaimu",
+          "answers": [
+            "チャイム"
+          ],
+          "explanation": "チャ (cha) · イ (i) · ム (mu). チャイム — звонок, звуковой сигнал.",
+          "answerLanguage": "ja"
+        }
+      ]
+    },
+    {
+      "id": "reading-long-vowels",
+      "title": "Долгие гласные в словах",
+      "intro": "Долгий гласный занимает две доли. В хирагане долготу может отмечать добавленная кана: あ в おばあさん, う в こうこう. В катакане знак ー обычно продлевает предыдущий гласный. На японской клавиатуре ー часто вводится клавишей дефиса.",
+      "examples": [
+        {
+          "ja": "おばさん",
+          "reading": "obasan",
+          "meaning": "тётя",
+          "breakdown": "お (o) · ば (ba) · さ (sa) · ん (n)"
+        },
+        {
+          "ja": "おばあさん",
+          "reading": "obaasan",
+          "meaning": "бабушка",
+          "breakdown": "お (o) · ば (ba) · あ (добавочная доля a) · さ (sa) · ん (n)"
+        },
+        {
+          "ja": "コート",
+          "reading": "kōto",
+          "meaning": "пальто",
+          "breakdown": "コ (ko) · ー (добавочная доля o) · ト (to)"
+        }
+      ],
+      "exercises": [
+        {
+          "id": "reading-long-vowels-read",
+          "kind": "input",
+          "prompt": "Прочитайте слово. Запишите чтение слитно латиницей. Долгое o передайте буквами ou.",
+          "ja": "おとうさん",
+          "answers": [
+            "otousan"
+          ],
+          "explanation": "お (o) · と (to) · う (добавочная доля o) · さ (sa) · ん (n). おとうさん — папа, отец.",
+          "answerLanguage": "en"
+        },
+        {
+          "id": "reading-long-vowels-type",
+          "kind": "input",
+          "prompt": "Наберите слово «торт» катаканой. Дефис в подсказке обозначает знак долготы ー.",
+          "ja": "ke-ki",
+          "answers": [
+            "ケーキ"
+          ],
+          "explanation": "ケ (ke) · ー (добавочная доля e) · キ (ki). ケーキ — торт, пирожное.",
+          "answerLanguage": "ja"
+        }
+      ]
+    }
+  ]
+}

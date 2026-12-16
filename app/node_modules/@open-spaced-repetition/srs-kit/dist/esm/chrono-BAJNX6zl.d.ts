@@ -1,0 +1,96 @@
+import { H as FieldDefault, K as emptyObjectSchema, X as AnySchema, Y as AnyObjectSchema, it as StandardSchemaV1, nt as SchemaInput, p as IsAny, rt as SchemaOutput, u as EmptyPart } from "./index-CfmOkTeE.js";
+interface ChronoCore<Time> {
+  readonly now: () => Time;
+  /**
+   * Compares two time values in chronological order.
+   *
+   * Returns a negative number when `left` is earlier than `right`, zero when
+   * they are equal, and a positive number when `left` is later than `right`.
+   * Callers decide how to compare values when a chronology omits this method.
+   */
+  readonly compare?: (left: Time, right: Time) => number;
+  /**
+   * Returns the distance from the previous review time to the current time.
+   */
+  readonly difference: (from: Time, to: Time) => number;
+  readonly add: (from: Time, days: number) => Time;
+}
+type AnyChronoCore = ChronoCore<any>;
+type BlankChronoEnv = {
+  readonly time: AnySchema;
+  readonly config?: AnySchema;
+  readonly fields: {
+    readonly card?: AnyObjectSchema;
+    readonly revlog?: AnyObjectSchema;
+  };
+};
+type ChronoConfigSchema<Env extends BlankChronoEnv> = Env extends {
+  readonly config: infer Config;
+} ? Extract<Config, AnySchema> : never;
+type ChronoFieldSchema<Env extends BlankChronoEnv, Key extends keyof BlankChronoEnv['fields']> = Extract<Env['fields'][Key], AnyObjectSchema>;
+type ChronoConfig<Env extends BlankChronoEnv> = [ChronoConfigSchema<Env>] extends [never] ? Record<string, never> : SchemaOutput<ChronoConfigSchema<Env>>;
+type ChronoPart<Key extends PropertyKey, Value> = [Value] extends [never] ? EmptyPart : { readonly [K in Key]: Value; };
+type ChronoSchemaFields<Env extends BlankChronoEnv> = ChronoPart<'card', ChronoFieldSchema<Env, 'card'>> & ChronoPart<'revlog', ChronoFieldSchema<Env, 'revlog'>>;
+interface ChronoNormalizedTime<Time> {
+  /** Previous event time, or null when no previous event exists. */
+  readonly previous: Time | null;
+  /**
+   * Normalized time value; Date/Temporal presets use the dueAt value
+   * stored on the card or revlog.
+   */
+  readonly current: Time;
+}
+type ChronoReviewNormalizationInput<Time, CardFields> = [CardFields] extends [never] ? {
+  readonly time: Time;
+} : {
+  readonly card: Readonly<CardFields>;
+  readonly time: Time;
+};
+type ChronoRollbackNormalizationInput<RevlogFields> = [RevlogFields] extends [never] ? never : {
+  readonly revlog: Readonly<RevlogFields>;
+};
+type ChronoTimeNormalizerInput<Time, CardFields = never, RevlogFields = never> = ChronoReviewNormalizationInput<Time, CardFields> | ChronoRollbackNormalizationInput<RevlogFields>;
+type ChronoNormalizerCardInput<Env extends BlankChronoEnv> = [ChronoFieldSchema<Env, 'card'>] extends [never] ? never : SchemaInput<ChronoFieldSchema<Env, 'card'>>;
+type ChronoNormalizerRevlogInput<Env extends BlankChronoEnv> = [ChronoFieldSchema<Env, 'revlog'>] extends [never] ? never : SchemaInput<ChronoFieldSchema<Env, 'revlog'>>;
+type ChronoTimeNormalizer<Env extends BlankChronoEnv = BlankChronoEnv> = StandardSchemaV1<ChronoTimeNormalizerInput<SchemaOutput<Env['time']>, ChronoNormalizerCardInput<Env>, ChronoNormalizerRevlogInput<Env>>, ChronoNormalizedTime<SchemaOutput<Env['time']>>>;
+type ChronoTimeNormalizerRuntimeEnv = {
+  readonly time: StandardSchemaV1<unknown, unknown>;
+  readonly fields: {
+    readonly card: StandardSchemaV1<unknown, object>;
+    readonly revlog: StandardSchemaV1<unknown, object>;
+  };
+};
+type ChronoTimeNormalizerRuntimeSchema = ChronoTimeNormalizer<ChronoTimeNormalizerRuntimeEnv>;
+interface ChronoDefaultCtx<Config, Value, Key extends 'card' | 'revlog' = 'revlog'> {
+  readonly config: Readonly<Config>;
+  /** Due time being written: the next one for cards, the pre-review one for revlogs. */
+  readonly time: Value;
+  /** Cards store the time of the previous event, or null if there is no previous event; revlogs receive normalized times where `current` is the time at that event. */
+  readonly previous?: Key extends 'card' ? Value | null : Readonly<ChronoNormalizedTime<Value>>;
+}
+type ChronoDefaultRuntimeFn = (ctx: ChronoDefaultCtx<unknown, unknown, 'card'>) => object;
+type AnyChronoSchema = {
+  readonly time: AnySchema;
+  readonly config?: AnySchema;
+  readonly card?: AnyObjectSchema;
+  readonly revlog?: AnyObjectSchema;
+};
+type ChronoSchema<Env extends BlankChronoEnv = BlankChronoEnv> = IsAny<Env> extends true ? AnyChronoSchema : {
+  readonly time: Env['time'];
+} & ChronoPart<'config', ChronoConfigSchema<Env>> & ChronoSchemaFields<Env>;
+type ChronoDefaultPart<Env extends BlankChronoEnv, Key extends 'card' | 'revlog'> = [ChronoFieldSchema<Env, Key>] extends [never] ? EmptyPart : { readonly [K in Key]?: FieldDefault<ChronoFieldSchema<Env, Key>, ChronoDefaultCtx<ChronoConfig<Env>, SchemaOutput<Env['time']>, Key>>; };
+type ChronoDefaultValue<Env extends BlankChronoEnv = BlankChronoEnv> = Readonly<ChronoDefaultPart<Env, 'card'> & ChronoDefaultPart<Env, 'revlog'>>;
+type ChronoCreate<Env extends BlankChronoEnv = BlankChronoEnv> = [ChronoConfigSchema<Env>] extends [never] ? () => ChronoCore<SchemaOutput<Env['time']>> : ChronoConfigSchema<Env> extends typeof emptyObjectSchema ? (ctx?: {
+  readonly config: SchemaOutput<ChronoConfigSchema<Env>>;
+}) => ChronoCore<SchemaOutput<Env['time']>> : (ctx: {
+  readonly config: SchemaOutput<ChronoConfigSchema<Env>>;
+}) => ChronoCore<SchemaOutput<Env['time']>>;
+interface Chrono<Env extends BlankChronoEnv = BlankChronoEnv> {
+  readonly schema: ChronoSchema<Env>;
+  readonly normalize: ChronoTimeNormalizer<Env>;
+  readonly defaultValue: ChronoDefaultValue<Env>;
+  readonly create: ChronoCreate<Env>;
+}
+type AnyChrono = Chrono<any>;
+export { Chrono as a, ChronoDefaultCtx as c, ChronoNormalizedTime as d, ChronoSchema as f, ChronoTimeNormalizerRuntimeSchema as h, BlankChronoEnv as i, ChronoDefaultRuntimeFn as l, ChronoTimeNormalizerInput as m, AnyChronoCore as n, ChronoCore as o, ChronoTimeNormalizer as p, AnyChronoSchema as r, ChronoCreate as s, AnyChrono as t, ChronoDefaultValue as u };
+//# sourceMappingURL=chrono-BAJNX6zl.d.ts.map

@@ -1,0 +1,293 @@
+{
+  "version": "recovery-voice-recheck-listening-n4-n3-v1",
+  "questions": [
+    {
+      "topicId": "n4-permission-and-prohibition",
+      "skillId": "listening",
+      "id": "recheck-listen-n4-permission-library",
+      "kind": "choice",
+      "prompt": "Что сотрудник разрешает сделать?",
+      "ja": "",
+      "options": [
+        "Унести книгу домой",
+        "Почитать книгу в библиотеке",
+        "Написать что-нибудь в книге"
+      ],
+      "answers": [
+        "Почитать книгу в библиотеке"
+      ],
+      "explanation": "館内で読んでもいいです разрешает читать книгу в библиотеке. 持って帰ってはいけません запрещает уносить её домой.",
+      "audio": {
+        "file": "recovery-recheck-listen-n4-permission-library.mp3",
+        "durationMs": 6912,
+        "sha256": "cb1755a3e89472ca57859e5cd53a3b091c7032abca941a2d3249f360cbfdaf0a",
+        "transcript": "この本は家に持って帰ってもいいですか。 いいえ、持って帰ってはいけません。でも、館内で読んでもいいです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n4-permission-and-prohibition",
+      "skillId": "listening",
+      "id": "recheck-listen-n4-permission-shoes",
+      "kind": "choice",
+      "prompt": "Что нужно сделать с обувью перед входом в зал?",
+      "ja": "",
+      "options": [
+        "Снять и оставить у входа",
+        "Снять и взять с собой",
+        "Войти, не снимая обувь"
+      ],
+      "answers": [
+        "Снять и оставить у входа"
+      ],
+      "explanation": "靴を脱いでください требует снять обувь. Затем просят оставить её у входа.",
+      "audio": {
+        "file": "recovery-recheck-listen-n4-permission-shoes.mp3",
+        "durationMs": 6603,
+        "sha256": "d29ed56db60dd6150f2276823e53da690d126a613f06986fd1261f4f02e6bf02",
+        "transcript": "ホールに入る前に、靴を脱いでください。靴は入り口に置いてください。ホールの中には持って入らないでください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n4-plain-forms-and-plans",
+      "skillId": "listening",
+      "id": "recheck-listen-n4-plans-gift",
+      "kind": "choice",
+      "prompt": "Что говорящая намерена сделать сегодня?",
+      "ja": "",
+      "options": [
+        "Купить шарф",
+        "Сделать открытку",
+        "Отправить книгу"
+      ],
+      "answers": [
+        "Купить шарф"
+      ],
+      "explanation": "今日マフラーを買うつもり выражает намерение купить шарф сегодня. Открытку говорящая планирует сделать завтра.",
+      "audio": {
+        "file": "recovery-recheck-listen-n4-plans-gift.mp3",
+        "durationMs": 4149,
+        "sha256": "4d1e6e288b3a9ab64afb4391258376d0a4a246bd80ce0a07f00175ae4554b2b6",
+        "transcript": "今日、母にマフラーを買うつもり。カードは明日作るよ。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n4-plain-forms-and-plans",
+      "skillId": "listening",
+      "id": "recheck-listen-n4-plans-monday",
+      "kind": "choice",
+      "prompt": "Почему Рэн не берёт с собой учебник?",
+      "ja": "",
+      "options": [
+        "Он собирается одолжить учебник у друга",
+        "Он собирается заниматься без учебника",
+        "У него есть учебник в школе"
+      ],
+      "answers": [
+        "Он собирается одолжить учебник у друга"
+      ],
+      "explanation": "レンの返事 содержит アキに借りるつもり, то есть он собирается одолжить учебник у Аки.",
+      "audio": {
+        "file": "recovery-recheck-listen-n4-plans-monday.mp3",
+        "durationMs": 7883,
+        "sha256": "844477eb27ca559cf4e918802a1cad7acb7873d1381b9bc1d3c933b0b5add007",
+        "transcript": "レン、月曜日、教科書は持ってくる？ ううん、アキに借りるつもり。教室で会うから、そのとき借りるよ。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n4-reasons-and-short-story",
+      "skillId": "listening",
+      "id": "recheck-listen-n4-reasons-bicycle",
+      "kind": "choice",
+      "prompt": "Почему говорящий опоздал в магазин?",
+      "ja": "",
+      "options": [
+        "Сломался велосипед",
+        "Дорогу перекрыли из-за ремонта",
+        "Он перепутал время открытия"
+      ],
+      "answers": [
+        "Сломался велосипед"
+      ],
+      "explanation": "自転車が壊れたので прямо называет поломку велосипеда причиной опоздания.",
+      "audio": {
+        "file": "recovery-recheck-listen-n4-reasons-bicycle.mp3",
+        "durationMs": 7104,
+        "sha256": "209be2635d087b22fe6bdeb0223b59c5c6bd5327367cf98aefd855b7f752ed1d",
+        "transcript": "昨日、自転車が壊れたので、店に着くのが遅くなりました。店の前で友達が待っていました。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n4-reasons-and-short-story",
+      "skillId": "listening",
+      "id": "recheck-listen-n4-reasons-parcel",
+      "kind": "choice",
+      "prompt": "Почему говорящая попросила соседа помочь?",
+      "ja": "",
+      "options": [
+        "Посылку принесли в соседнюю квартиру",
+        "Коробка оказалась слишком тяжёлой",
+        "Она забыла ключи от квартиры"
+      ],
+      "answers": [
+        "Коробка оказалась слишком тяжёлой"
+      ],
+      "explanation": "箱が重かったから объясняет, почему она позвала соседа. Затем они вдвоём занесли коробку в комнату.",
+      "audio": {
+        "file": "recovery-recheck-listen-n4-reasons-parcel.mp3",
+        "durationMs": 6645,
+        "sha256": "271bd2ab4be432d9d3302b33d97202939f33047208f94d6c5a3839ea265a9d98",
+        "transcript": "大きな荷物が届きました。箱が重かったから、となりの人に手伝ってもらいました。二人で部屋まで運びました。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n3-conditions-and-assumptions",
+      "skillId": "listening",
+      "id": "recheck-listen-n3-conditions-tickets",
+      "kind": "choice",
+      "prompt": "В кассе остались два билета, а вы пришли втроём. Что предлагает сотрудник?",
+      "ja": "",
+      "options": [
+        "Купить два оставшихся билета в кассе",
+        "Попросить отложить три билета до вечера",
+        "Купить три билета на следующий сеанс"
+      ],
+      "answers": [
+        "Купить три билета на следующий сеанс"
+      ],
+      "explanation": "三人一緒に見たいなら задаёт условие «если хотите смотреть втроём». Тогда сотрудник предлагает купить билеты на следующий сеанс.",
+      "audio": {
+        "file": "recovery-recheck-listen-n3-conditions-tickets.mp3",
+        "durationMs": 7008,
+        "sha256": "8ead53802d988bdc84a4a4718bdefce13b1d24f261c9d86b65f14e3c1d51e12a",
+        "transcript": "今の回は、残りが二枚だけです。三人一緒に見たいなら、次の回の券を買ってください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n3-conditions-and-assumptions",
+      "skillId": "listening",
+      "id": "recheck-listen-n3-conditions-workspace",
+      "kind": "choice",
+      "prompt": "В комнате есть свободные места, но слушатель хочет поговорить по телефону. Что ему можно сделать?",
+      "ja": "",
+      "options": [
+        "Остаться в комнате и говорить негромко",
+        "Позвонить в коридоре",
+        "Позвонить в комнате, пока есть свободные места"
+      ],
+      "answers": [
+        "Позвонить в коридоре"
+      ],
+      "explanation": "席が空いていれば относится к возможности работать в комнате. Для телефонного разговора действует отдельное правило, и сотрудник просит выйти в коридор.",
+      "audio": {
+        "file": "recovery-recheck-listen-n3-conditions-workspace.mp3",
+        "durationMs": 6059,
+        "sha256": "063ebe9d267d7bb698443ec22a1c6e7378d66bfeed33af0b4bb27a8884b54cc6",
+        "transcript": "席が空いていれば、この部屋で作業してもかまいません。ただ、電話で話すなら、廊下へ出てください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n3-reported-speech",
+      "skillId": "listening",
+      "id": "recheck-listen-n3-reported-poster",
+      "kind": "choice",
+      "prompt": "Что известно со слов Мори и что пока остаётся предположением?",
+      "ja": "",
+      "options": [
+        "Она закончила плакат. Возможно, его распечатают завтра.",
+        "Она уже распечатала плакат. Возможно, завтра его исправят.",
+        "Она подтвердила, что завтра распечатает плакат. Готов ли макет, неизвестно."
+      ],
+      "answers": [
+        "Она закончила плакат. Возможно, его распечатают завтра."
+      ],
+      "explanation": "と森さんが言っていました передаёт слова Мори о готовом плакате. たぶん и と思います относятся к предположению рассказчика о печати.",
+      "audio": {
+        "file": "recovery-recheck-listen-n3-reported-poster.mp3",
+        "durationMs": 6347,
+        "sha256": "944e7124a3158800479b91b8a0fe0bca0511553096c843ed6a5374de6e90644f",
+        "transcript": "森さんが、ポスターはもうできたと言っていました。印刷は、たぶん明日になると思います。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n3-reported-speech",
+      "skillId": "listening",
+      "id": "recheck-listen-n3-reported-handoff",
+      "kind": "choice",
+      "prompt": "Какую просьбу передают от Сато?",
+      "ja": "",
+      "options": [
+        "Сразу отдать ключ Сато",
+        "Оставить ключ у коллеги на ночь",
+        "После окончания работы вернуть ключ на стойку"
+      ],
+      "answers": [
+        "После окончания работы вернуть ключ на стойку"
+      ],
+      "explanation": "佐藤さんに…言われました вводит переданное указание. 作業が終わったら задаёт момент, когда надо вернуть ключ.",
+      "audio": {
+        "file": "recovery-recheck-listen-n3-reported-handoff.mp3",
+        "durationMs": 6859,
+        "sha256": "5a39ec00de905f582a964416b1a99035aeb636878f5124c552b7fae1ae2808a1",
+        "transcript": "佐藤さんに、作業が終わったら鍵を受付に返すように言われました。まだ作業中なら、そのまま持っていていいそうです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n3-study-and-work-registers",
+      "skillId": "listening",
+      "id": "recheck-listen-n3-register-attachment",
+      "kind": "choice",
+      "prompt": "Чего сотрудник вежливо просит получателя письма?",
+      "ja": "",
+      "options": [
+        "Прислать недостающие данные",
+        "Проверить обновлённый файл",
+        "Подтвердить прежнюю версию документа"
+      ],
+      "answers": [
+        "Проверить обновлённый файл"
+      ],
+      "explanation": "ご確認いただけますでしょうか — вежливая просьба к получателю. Проверить просят 差し替えたファイル, то есть файл, который отправитель заменил.",
+      "audio": {
+        "file": "recovery-recheck-listen-n3-register-attachment.mp3",
+        "durationMs": 8107,
+        "sha256": "dcca5ad70cc3c45d9a87159b5b478f2523f2b812309144167520cd988468f237",
+        "transcript": "先ほどの資料に誤りがございました。ファイルを差し替えましたので、お手数ですが、ご確認いただけますでしょうか。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n3-study-and-work-registers",
+      "skillId": "listening",
+      "id": "recheck-listen-n3-register-presenter",
+      "kind": "choice",
+      "prompt": "К кому обращается говорящий и о чём просит?",
+      "ja": "",
+      "options": [
+        "К новому коллеге с просьбой провести репетицию",
+        "К преподавателю с просьбой перенести срок",
+        "К преподавателю с просьбой посмотреть черновик"
+      ],
+      "answers": [
+        "К преподавателю с просьбой посмотреть черновик"
+      ],
+      "explanation": "先生 и 見ていただけませんか показывают вежливое обращение к преподавателю. Посмотреть просят черновик доклада, подготовленный до сдачи.",
+      "audio": {
+        "file": "recovery-recheck-listen-n3-register-presenter.mp3",
+        "durationMs": 6827,
+        "sha256": "03c5a7748c89bfd01fd5c7c1325cb99cc5c0a7c2142122f240ffded72ccb85a9",
+        "transcript": "先生、提出する前に、発表の原稿を一度見ていただけませんか。まだ直せるところがあれば、直したいです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    }
+  ]
+}

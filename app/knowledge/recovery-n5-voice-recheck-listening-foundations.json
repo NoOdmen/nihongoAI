@@ -1,0 +1,389 @@
+{
+  "version": "recovery-n5-voice-recheck-listening-foundations-v1",
+  "questions": [
+    {
+      "topicId": "introductions",
+      "skillId": "listening",
+      "id": "recheck-listen-introductions-weekend",
+      "kind": "choice",
+      "prompt": "Что Мэй любит делать?",
+      "ja": "",
+      "options": [
+        "Читать",
+        "Рисовать",
+        "Плавать"
+      ],
+      "answers": [
+        "Рисовать"
+      ],
+      "explanation": "絵をかくのが好きです сообщает, что Мэй любит рисовать. В предыдущей реплике она говорит, что по воскресеньям бывает дома.",
+      "audio": {
+        "file": "recovery-recheck-listen-introductions-weekend.mp3",
+        "durationMs": 4235,
+        "sha256": "e36543d539529144e8f0273e4742106e604128a3f5f1e5fe5492a20d82ed6d7f",
+        "transcript": "メイです。日曜日は家にいます。絵をかくのが好きです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "introductions",
+      "skillId": "listening",
+      "id": "recheck-listen-introductions-class",
+      "kind": "choice",
+      "prompt": "Что Хикару изучает по вечерам?",
+      "ja": "",
+      "options": [
+        "Английский",
+        "Музыку",
+        "Японский"
+      ],
+      "answers": [
+        "Японский"
+      ],
+      "explanation": "夜は日本語を勉強します означает, что по вечерам Хикару изучает японский.",
+      "audio": {
+        "file": "recovery-recheck-listen-introductions-class.mp3",
+        "durationMs": 4149,
+        "sha256": "c480f61fbd1ebc233d87d5e9b749664a2ff74abdabb4536694b0fa4e641154a4",
+        "transcript": "ヒカルです。昼はホテルで働きます。夜は日本語を勉強します。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-nominal-identity",
+      "skillId": "listening",
+      "id": "recheck-listen-identity-staff",
+      "kind": "choice",
+      "prompt": "Кто из двоих работает в той же компании, что и Мана?",
+      "ja": "",
+      "options": [
+        "Дай",
+        "Юа",
+        "Оба"
+      ],
+      "answers": [
+        "Дай"
+      ],
+      "explanation": "ダイさんもこの会社の人です добавляет Дая к сотрудникам компании. О Юа это отрицается.",
+      "audio": {
+        "file": "recovery-recheck-listen-identity-staff.mp3",
+        "durationMs": 7179,
+        "sha256": "946d6b53eb5a02eb656c89380b94215ff4387efa4747806c882f5ed3a7446c1d",
+        "transcript": "マナさんはこの会社の人です。ダイさんもこの会社の人です。ユアさんはこの会社の人じゃありません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-nominal-identity",
+      "skillId": "listening",
+      "id": "recheck-listen-identity-language-role",
+      "kind": "choice",
+      "prompt": "Кем Нана представилась собеседнику?",
+      "ja": "",
+      "options": [
+        "Преподавателем японского",
+        "Студенткой",
+        "Сотрудницей университета"
+      ],
+      "answers": [
+        "Преподавателем японского"
+      ],
+      "explanation": "Сначала Нана отрицает, что она студентка, а затем называет себя преподавателем японского языка.",
+      "audio": {
+        "file": "recovery-recheck-listen-identity-language-role.mp3",
+        "durationMs": 5696,
+        "sha256": "ff9e848514d9ceb933e02f395d4d025fadc7da2d74e48239b7167ed64c458055",
+        "transcript": "ナナさんは学生ですか。 いいえ、学生ではありません。日本語の先生です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-reference-and-possession",
+      "skillId": "listening",
+      "id": "recheck-listen-reference-key",
+      "kind": "choice",
+      "prompt": "Какой ключ принадлежит Рио?",
+      "ja": "",
+      "options": [
+        "Тот, что у говорящего",
+        "Тот, что у собеседника",
+        "Тот, что лежит вдали от обоих"
+      ],
+      "answers": [
+        "Тот, что у собеседника"
+      ],
+      "explanation": "その鍵 обозначает ключ у собеседника. Именно его говорящий называет ключом Рио.",
+      "audio": {
+        "file": "recovery-recheck-listen-reference-key.mp3",
+        "durationMs": 3765,
+        "sha256": "3e6b83d9dd0f83424aa509c5edc5a52ea3d3a2741faad938e6123a59e256d44d",
+        "transcript": "この鍵は私のです。その鍵はリオさんのです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-reference-and-possession",
+      "skillId": "listening",
+      "id": "recheck-listen-reference-camera",
+      "kind": "choice",
+      "prompt": "Чей фотоаппарат заметили на столе вдали?",
+      "ja": "",
+      "options": [
+        "Юны",
+        "Асы",
+        "Говорящего"
+      ],
+      "answers": [
+        "Юны"
+      ],
+      "explanation": "あの机の上 помещает фотоаппарат на дальний стол. Ответ ユナさんのです называет владелицу.",
+      "audio": {
+        "file": "recovery-recheck-listen-reference-camera.mp3",
+        "durationMs": 3723,
+        "sha256": "5dd5a833f2b8fba2c550a49fe2a23d94ccc465cb70851bf9b530c35b31f1340f",
+        "transcript": "あの机の上のカメラは、だれのですか。 ユナさんのです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-place-origin-and-price",
+      "skillId": "listening",
+      "id": "recheck-listen-place-stairs",
+      "kind": "choice",
+      "prompt": "Какой ориентир сотрудник назвал для лестницы?",
+      "ja": "",
+      "options": [
+        "Рядом с выходом",
+        "Рядом с туалетом",
+        "Рядом с лифтом"
+      ],
+      "answers": [
+        "Рядом с лифтом"
+      ],
+      "explanation": "エレベーターのとなり означает «рядом с лифтом». Так сотрудник объяснил, где лестница.",
+      "audio": {
+        "file": "recovery-recheck-listen-place-stairs.mp3",
+        "durationMs": 5056,
+        "sha256": "fb4d27d277a47d02b6e89fb04d852cbc73dbebd55ba7392292f9c4d26baabfea",
+        "transcript": "すみません、階段はどちらですか。 あそこです。エレベーターのとなりです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-place-origin-and-price",
+      "skillId": "listening",
+      "id": "recheck-listen-place-peach",
+      "kind": "choice",
+      "prompt": "Откуда привезли персики?",
+      "ja": "",
+      "options": [
+        "Из Нагано",
+        "Из Токио",
+        "Из Киото"
+      ],
+      "answers": [
+        "Из Нагано"
+      ],
+      "explanation": "長野の桃 означает «персики из Нагано». Этой фразой продавец отвечает на вопрос об их происхождении.",
+      "audio": {
+        "file": "recovery-recheck-listen-place-peach.mp3",
+        "durationMs": 2816,
+        "sha256": "de7fbda921130ab3e8fd5db21521dc66364fc3605fd2b3cd8e7c7a7b41451680",
+        "transcript": "これはどこの桃ですか。 長野の桃です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "cafe-order",
+      "skillId": "listening",
+      "id": "recheck-listen-cafe-drink-change",
+      "kind": "choice",
+      "prompt": "Какой напиток в итоге заказал гость?",
+      "ja": "",
+      "options": [
+        "Чёрный чай",
+        "Кофе",
+        "Воду"
+      ],
+      "answers": [
+        "Чёрный чай"
+      ],
+      "explanation": "Гость начал с кофе, но поправился и попросил 紅茶 вместо него.",
+      "audio": {
+        "file": "recovery-recheck-listen-cafe-drink-change.mp3",
+        "durationMs": 6325,
+        "sha256": "596155484310aaf0f11ce4874b23bc1e326d2f30d470895f530fa2e30dcc3cdd",
+        "transcript": "コーヒーをお願いします。あ、すみません。コーヒーじゃなくて、紅茶をお願いします。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "cafe-order",
+      "skillId": "listening",
+      "id": "recheck-listen-cafe-toast",
+      "kind": "choice",
+      "prompt": "Что гость заказал к тосту?",
+      "ja": "",
+      "options": [
+        "Суп",
+        "Салат",
+        "Йогурт"
+      ],
+      "answers": [
+        "Йогурт"
+      ],
+      "explanation": "ヨーグルトもください добавляет к тосту йогурт.",
+      "audio": {
+        "file": "recovery-recheck-listen-cafe-toast.mp3",
+        "durationMs": 2667,
+        "sha256": "25273f7b13ae8f306967e3bd281cd15aed7ff044b8ff34d8063982c21546ddec",
+        "transcript": "トーストを一つください。ヨーグルトもください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "meeting-plans",
+      "skillId": "listening",
+      "id": "recheck-listen-meeting-changed-place",
+      "kind": "choice",
+      "prompt": "Где в итоге договорились встретиться?",
+      "ja": "",
+      "options": [
+        "Перед кинотеатром",
+        "Перед книжным магазином",
+        "Перед кафе"
+      ],
+      "answers": [
+        "Перед книжным магазином"
+      ],
+      "explanation": "После замечания о закрытом кафе второй собеседник предложил встретиться перед книжным магазином. Первый согласился.",
+      "audio": {
+        "file": "recovery-recheck-listen-meeting-changed-place.mp3",
+        "durationMs": 5504,
+        "sha256": "f5fa2011c05f1871ca25c0a71c1e9ef88a8d5eea0224695d35886bf4ee833110",
+        "transcript": "カフェの前で会いませんか。 あのカフェは休みです。本屋の前はどうですか。 いいですね。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "meeting-plans",
+      "skillId": "listening",
+      "id": "recheck-listen-meeting-changed-time",
+      "kind": "choice",
+      "prompt": "Во сколько в итоге договорились встретиться?",
+      "ja": "",
+      "options": [
+        "В три часа дня",
+        "В шесть вечера",
+        "В пять вечера"
+      ],
+      "answers": [
+        "В пять вечера"
+      ],
+      "explanation": "Пять вечера предложили взамен трёх часов дня. Последняя реплика подтверждает новое время.",
+      "audio": {
+        "file": "recovery-recheck-listen-meeting-changed-time.mp3",
+        "durationMs": 7403,
+        "sha256": "0b9c18f742a365b6cef96d37f4a62462d666726b2243ed6047714fdb1219099f",
+        "transcript": "金曜日の午後三時はどうですか。 三時は仕事です。午後五時なら大丈夫です。 では、午後五時に会いましょう。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "skillId": "listening",
+      "id": "recheck-listen-routine-class-hours",
+      "kind": "choice",
+      "prompt": "С какого и до какого времени длится занятие сегодня?",
+      "ja": "",
+      "options": [
+        "С шести до восьми вечера",
+        "С семи до восьми вечера",
+        "С шести до девяти вечера"
+      ],
+      "answers": [
+        "С шести до восьми вечера"
+      ],
+      "explanation": "午後六時から八時まで задаёт интервал с шести до восьми вечера.",
+      "audio": {
+        "file": "recovery-recheck-listen-routine-class-hours.mp3",
+        "durationMs": 3648,
+        "sha256": "5870d36df18326f9b05a45603a2823e725a64d669e5ee63c7e964250376c1de7",
+        "transcript": "今日の日本語のクラスは午後六時から八時までです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "skillId": "listening",
+      "id": "recheck-listen-routine-work-day",
+      "kind": "choice",
+      "prompt": "Что говорится о работе в воскресенье?",
+      "ja": "",
+      "options": [
+        "Работал с утра",
+        "Работал после обеда",
+        "Не работал"
+      ],
+      "answers": [
+        "Не работал"
+      ],
+      "explanation": "日曜日は働きませんでした означает, что в воскресенье он не работал. Работал он в субботу.",
+      "audio": {
+        "file": "recovery-recheck-listen-routine-work-day.mp3",
+        "durationMs": 3712,
+        "sha256": "ea743f0adcb4bc72b7ee29afb43dcb9b1b4f6a4847e56330ce592197a3d01376",
+        "transcript": "土曜日は朝から働きました。日曜日は働きませんでした。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-travel-and-companions",
+      "skillId": "listening",
+      "id": "recheck-listen-journey-mountain",
+      "kind": "choice",
+      "prompt": "С кем и на чём собеседник поедет в горы?",
+      "ja": "",
+      "options": [
+        "С отцом на машине",
+        "С двоюродным братом или сестрой на автобусе",
+        "С другом на поезде"
+      ],
+      "answers": [
+        "С двоюродным братом или сестрой на автобусе"
+      ],
+      "explanation": "いとこと обозначает поездку с двоюродным братом или сестрой, а バスで обозначает автобус.",
+      "audio": {
+        "file": "recovery-recheck-listen-journey-mountain.mp3",
+        "durationMs": 3573,
+        "sha256": "8b276231b9a8f39c27bc71cf574abc77c79bae559683b6770b133ae68ecc2d10",
+        "transcript": "あした、だれと山へ行きますか。 いとことバスで行きます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-travel-and-companions",
+      "skillId": "listening",
+      "id": "recheck-listen-journey-pool",
+      "kind": "choice",
+      "prompt": "Куда говорящий доберётся пешком?",
+      "ja": "",
+      "options": [
+        "До бассейна",
+        "До школы",
+        "До спортивного зала"
+      ],
+      "answers": [
+        "До бассейна"
+      ],
+      "explanation": "歩いてプールへ行きます означает, что до бассейна говорящий пойдёт пешком.",
+      "audio": {
+        "file": "recovery-recheck-listen-journey-pool.mp3",
+        "durationMs": 4341,
+        "sha256": "1cffef454711c2f9a9b0c0b13b9b865d5e1ca03d098741a2f1ebbd8d5f789dd2",
+        "transcript": "今日は車で学校へ行きます。学校からは、歩いてプールへ行きます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    }
+  ]
+}

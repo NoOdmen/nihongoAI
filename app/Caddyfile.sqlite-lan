@@ -1,0 +1,14 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	storage file_system {
+		root "{$NIHONGO_CADDY_STORAGE:.local/lan-caddy}"
+	}
+}
+
+https://{$NIHONGO_LAN_IP}:{$NIHONGO_LAN_PORT:8444} {
+	bind {$NIHONGO_LAN_IP}
+	tls internal
+	reverse_proxy 127.0.0.1:{$NIHONGO_PORT:4173}
+}

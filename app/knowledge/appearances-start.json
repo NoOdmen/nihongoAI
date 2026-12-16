@@ -1,0 +1,674 @@
+{
+  "version": "appearances-start-v1",
+  "items": [
+    {
+      "id": "appearances-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "forecast",
+      "kind": "choice",
+      "prompt": "Ветер усилился, и над палаткой скапливаются тёмные тучи. Что предсказывает говорящий?",
+      "ja": "もうすぐ雨が降りそうです。",
+      "options": [
+        "Скоро пойдёт дождь.",
+        "Дождь уже прекратился.",
+        "Он пересказывает утренний выпуск новостей."
+      ],
+      "answers": [
+        "Скоро пойдёт дождь."
+      ],
+      "explanation": "降りそうです — прогноз по тучам."
+    },
+    {
+      "id": "appearances-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "forecast",
+      "kind": "choice",
+      "prompt": "Что видно по кошке, стоящей у низкой ограды?",
+      "ja": "猫が塀を越えそうです。",
+      "options": [
+        "Кошка постоянно живёт внутри двора.",
+        "Кошка вот-вот переберётся через ограду.",
+        "Кошка уже спит за оградой."
+      ],
+      "answers": [
+        "Кошка вот-вот переберётся через ограду."
+      ],
+      "explanation": "К 越え из 越えます добавляется そうです."
+    },
+    {
+      "id": "appearances-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "impression",
+      "kind": "choice",
+      "prompt": "Какое впечатление от коридора передаёт реплика?",
+      "ja": "この廊下は明るそうです。",
+      "options": [
+        "В коридоре только что включили свет.",
+        "Свет в коридоре вот-вот погаснет.",
+        "Коридор выглядит светлым."
+      ],
+      "answers": [
+        "Коридор выглядит светлым."
+      ],
+      "explanation": "明るそうです описывает признак по виду."
+    },
+    {
+      "id": "appearances-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "impression",
+      "kind": "choice",
+      "prompt": "Блюдо никто ещё не пробовал. Что говорят по его виду?",
+      "ja": "このケーキはおいしそうです。",
+      "options": [
+        "Торт выглядит аппетитно.",
+        "Говорящий уже попробовал торт.",
+        "Торт ещё не приготовили."
+      ],
+      "answers": [
+        "Торт выглядит аппетитно."
+      ],
+      "explanation": "おいしい теряет い перед そうです."
+    },
+    {
+      "id": "appearances-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "return",
+      "kind": "choice",
+      "prompt": "Нужно выйти из остановившейся машины. Что обещает пассажир?",
+      "ja": "あそこで道を聞いてきます。",
+      "options": [
+        "Уже вернулся домой и позвонил.",
+        "Спросит дорогу вон там и вернётся.",
+        "Просит водителя выяснить дорогу."
+      ],
+      "answers": [
+        "Спросит дорогу вон там и вернётся."
+      ],
+      "explanation": "聞いてきます сообщает об отлучке и ожидаемом возвращении."
+    },
+    {
+      "id": "appearances-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "return",
+      "kind": "choice",
+      "prompt": "Двое ждут начала занятия. Что собирается сделать говорящий?",
+      "ja": "写真をロッカーに置いてきます。",
+      "options": [
+        "Попросит друга принести фото.",
+        "Сообщает, что фото уже в шкафчике.",
+        "Положит фото в шкафчик и вернётся."
+      ],
+      "answers": [
+        "Положит фото в шкафчик и вернётся."
+      ],
+      "explanation": "置いてきます обещает действие в другом месте и возвращение к собеседнику."
+    },
+    {
+      "id": "appearances-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "forecast",
+      "kind": "input",
+      "prompt": "Канат над водой натянулся и начинает распускаться. Впиши форму «вот-вот развяжется» от ほどける.",
+      "ja": "ロープが＿＿。",
+      "answers": [
+        "ほどけそうです"
+      ],
+      "explanation": "Непрошедшая основа ほどけ из ほどけます соединяется с そうです."
+    },
+    {
+      "id": "appearances-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "forecast",
+      "kind": "choice",
+      "prompt": "Дверной звонок загорается перед звуком. Выбери прогноз от 鳴る（なる）.",
+      "ja": "チャイムが＿＿。",
+      "options": [
+        "鳴ってきます",
+        "鳴りそうです",
+        "鳴るそうです"
+      ],
+      "answers": [
+        "鳴りそうです"
+      ],
+      "explanation": "鳴りそうです строится от основы 鳴り."
+    },
+    {
+      "id": "appearances-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "forecast",
+      "kind": "input",
+      "prompt": "Темнеет, и на дорожке уже появляется тень от дома. Впиши близкий прогноз от 日が暮れる（くれる）.",
+      "ja": "日が＿＿。",
+      "answers": [
+        "暮れそうです",
+        "くれそうです"
+      ],
+      "explanation": "В 暮れそうです используется основа 暮れ без ます."
+    },
+    {
+      "id": "appearances-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "forecast",
+      "kind": "choice",
+      "prompt": "Вдали видны зарницы. Какая реплика соответствует наблюдению, что скоро сверкнёт молния?",
+      "ja": "稲妻（いなずま）が＿＿。",
+      "options": [
+        "光りそうです",
+        "光るそうです",
+        "光っていました"
+      ],
+      "answers": [
+        "光りそうです"
+      ],
+      "explanation": "光りそうです передаёт прогноз сейчас."
+    },
+    {
+      "id": "appearances-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "forecast",
+      "kind": "input",
+      "prompt": "В стиральной машине загорелся индикатор последней минуты. Напиши прогноз от 終わる（おわる）.",
+      "ja": "洗濯が＿＿。",
+      "answers": [
+        "終わりそうです",
+        "おわりそうです"
+      ],
+      "explanation": "Сними ます с 終わります."
+    },
+    {
+      "id": "appearances-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "forecast",
+      "kind": "choice",
+      "prompt": "Номер посетителя следующий на экране. Что говорит прогноз от 呼ばれる（よばれる）?",
+      "ja": "次に＿＿。",
+      "options": [
+        "呼ばれるそうです",
+        "呼んできました",
+        "呼ばれそうです"
+      ],
+      "answers": [
+        "呼ばれそうです"
+      ],
+      "explanation": "呼ばれ — основа вежливой формы пассива, затем следует そうです."
+    },
+    {
+      "id": "appearances-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "impression",
+      "kind": "input",
+      "prompt": "Коврик по виду очень тонкий. Впиши форму впечатления от 薄い（うすい）.",
+      "ja": "このマットは＿＿。",
+      "answers": [
+        "薄そうです",
+        "うすそうです"
+      ],
+      "explanation": "У 薄い убери い перед そうです."
+    },
+    {
+      "id": "appearances-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "impression",
+      "kind": "choice",
+      "prompt": "По виду комната для занятий удобная. Выбери форму от 便利（べんり）.",
+      "ja": "この自習室は＿＿。",
+      "options": [
+        "便利だそうです",
+        "便利そうです",
+        "便利なそうです"
+      ],
+      "answers": [
+        "便利そうです"
+      ],
+      "explanation": "便利 присоединяет そうです прямо к основе."
+    },
+    {
+      "id": "appearances-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "impression",
+      "kind": "input",
+      "prompt": "Лезвие выглядит острым. Впиши форму впечатления от 鋭い（するどい）.",
+      "ja": "この刃は＿＿。",
+      "answers": [
+        "鋭そうです",
+        "するどそうです"
+      ],
+      "explanation": "У 鋭い перед そうです исчезает конечное い."
+    },
+    {
+      "id": "appearances-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "impression",
+      "kind": "choice",
+      "prompt": "Посмотри на схему остановок. Как выразить впечатление, что пересадка простая?",
+      "ja": "この乗り換えは＿＿。",
+      "options": [
+        "簡単そうです",
+        "簡単なそうです",
+        "簡単にしそうです"
+      ],
+      "answers": [
+        "簡単そうです"
+      ],
+      "explanation": "簡単 — な-прилагательное, при добавлении そうです частица な не нужна."
+    },
+    {
+      "id": "appearances-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "impression",
+      "kind": "input",
+      "prompt": "По этому рисунку видно, что место хорошо защищено от ветра. Напиши форму впечатления от いい.",
+      "ja": "風をさえぎるにはここが＿＿。",
+      "answers": [
+        "よさそうです",
+        "良さそうです"
+      ],
+      "explanation": "いい даёт исключение よさそう."
+    },
+    {
+      "id": "appearances-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "impression",
+      "kind": "choice",
+      "prompt": "Какая форма означает «похоже, недорого» по витринным ценникам?",
+      "ja": "このお店は＿＿。",
+      "options": [
+        "安いそうです",
+        "安くしそうです",
+        "安そうです"
+      ],
+      "answers": [
+        "安そうです"
+      ],
+      "explanation": "У 安い убери い и прибавь そうです."
+    },
+    {
+      "id": "appearances-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "return",
+      "kind": "input",
+      "prompt": "Оставляешь друга у билетного автомата. Скажи, что купишь воды в киоске и вернёшься. Заполни конец от 買う（かう）.",
+      "ja": "売店で水を＿＿。",
+      "answers": [
+        "買ってきます",
+        "買って来ます",
+        "かってきます",
+        "かって来ます"
+      ],
+      "explanation": "買ってきます включает возвращение после покупки."
+    },
+    {
+      "id": "appearances-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "return",
+      "kind": "choice",
+      "prompt": "Курьер оставляет коллегу у грузовика и идёт спросить адрес. Как сказать, что вернётся после вопроса?",
+      "ja": "店の人に住所を＿＿。",
+      "options": [
+        "聞いています",
+        "聞いてきます",
+        "聞いてください"
+      ],
+      "answers": [
+        "聞いてきます"
+      ],
+      "explanation": "Сочетание 聞いてきます сообщает о намерении сходить и вернуться."
+    },
+    {
+      "id": "appearances-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "return",
+      "kind": "input",
+      "prompt": "Оставляешь одногруппницу у двери. Впиши конец «схожу помою руки и вернусь» от 洗う（あらう）.",
+      "ja": "洗面所で手を＿＿。",
+      "answers": [
+        "洗ってきます",
+        "洗って来ます",
+        "あらってきます",
+        "あらって来ます"
+      ],
+      "explanation": "У 洗う て-форма 洗って. きます задаёт возвращение."
+    },
+    {
+      "id": "appearances-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "return",
+      "kind": "choice",
+      "prompt": "Друг остаётся рядом со скамейкой. Как объявить, что проверишь, есть ли места на террасе, и вернёшься?",
+      "ja": "テラスに席があるか＿＿。",
+      "options": [
+        "見てきます",
+        "見ました",
+        "見てください"
+      ],
+      "answers": [
+        "見てきます"
+      ],
+      "explanation": "見てきます сообщает об осмотре перед возвращением."
+    },
+    {
+      "id": "appearances-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "return",
+      "kind": "input",
+      "prompt": "Напарник ждёт в гараже. Впиши «схожу закрою ворота и вернусь» от 閉める（しめる）.",
+      "ja": "門を＿＿。",
+      "answers": [
+        "閉めてきます",
+        "閉めて来ます",
+        "しめてきます",
+        "しめて来ます"
+      ],
+      "explanation": "閉めてきます передаёт отлучку из гаража и возвращение."
+    },
+    {
+      "id": "appearances-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "return",
+      "kind": "choice",
+      "prompt": "Что скажет дежурный, если должен отлучиться, чтобы распечатать инструкцию, и вернуться к группе?",
+      "ja": "別の階で説明書を＿＿。",
+      "options": [
+        "印刷しますか",
+        "印刷したそうです",
+        "印刷してきます"
+      ],
+      "answers": [
+        "印刷してきます"
+      ],
+      "explanation": "て来ます добавляет возвращение к группе."
+    },
+    {
+      "id": "appearances-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "forecast",
+      "kind": "input",
+      "prompt": "Впиши словарную форму «разлетаться, разноситься» про листья на ветру.",
+      "ja": "風で葉が＿＿。",
+      "answers": [
+        "散る",
+        "ちる"
+      ],
+      "explanation": "散る описывает, как листья разлетаются."
+    },
+    {
+      "id": "appearances-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "forecast",
+      "kind": "choice",
+      "prompt": "Какое приближающееся действие названо?",
+      "ja": "階段で足が滑りそうです。",
+      "options": [
+        "Оступиться назад намеренно.",
+        "Поскользнуться.",
+        "Повернуться."
+      ],
+      "answers": [
+        "Поскользнуться."
+      ],
+      "explanation": "滑る означает «скользить, поскользнуться»."
+    },
+    {
+      "id": "appearances-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "forecast",
+      "kind": "input",
+      "prompt": "Впиши словарную форму «поникнуть и потерять упругость» о цветах, которым не хватило воды.",
+      "ja": "花が＿＿。",
+      "answers": [
+        "しおれる",
+        "萎れる"
+      ],
+      "explanation": "しおれる означает «вянуть»."
+    },
+    {
+      "id": "appearances-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "forecast",
+      "kind": "choice",
+      "prompt": "Что в этом прогнозе может начать делать индикатор?",
+      "ja": "赤いランプが点滅しそうです。",
+      "options": [
+        "Мигать.",
+        "Расплавиться.",
+        "Сменить цвет на белый."
+      ],
+      "answers": [
+        "Мигать."
+      ],
+      "explanation": "点滅する означает «мигать»."
+    },
+    {
+      "id": "appearances-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "forecast",
+      "kind": "choice",
+      "prompt": "Что вот-вот может случиться со снежной шапкой на перилах?",
+      "ja": "手すりに積もった雪がずり落ちそうです。",
+      "options": [
+        "Может подняться вверх.",
+        "Может соскользнуть.",
+        "Может сжаться в кулак."
+      ],
+      "answers": [
+        "Может соскользнуть."
+      ],
+      "explanation": "ずり落ちる означает «соскальзывать вниз»."
+    },
+    {
+      "id": "appearances-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "forecast",
+      "kind": "choice",
+      "prompt": "Что означает ひっくり返る в реплике?",
+      "ja": "風で庭のいすがひっくり返りそうです。",
+      "options": [
+        "Разъехаться.",
+        "Приклеиться.",
+        "Опрокинуться."
+      ],
+      "answers": [
+        "Опрокинуться."
+      ],
+      "explanation": "ひっくり返る означает «перевернуться, опрокинуться»."
+    },
+    {
+      "id": "appearances-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "impression",
+      "kind": "input",
+      "prompt": "Впиши словарную форму «горький» о кофе.",
+      "ja": "コーヒーが＿＿。",
+      "answers": [
+        "苦い",
+        "にがい"
+      ],
+      "explanation": "苦い — い-прилагательное со значением «горький»."
+    },
+    {
+      "id": "appearances-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "impression",
+      "kind": "choice",
+      "prompt": "Какое свойство кажется заметным у этой ткани?",
+      "ja": "この布は丈夫そうです。",
+      "options": [
+        "Гладкость.",
+        "Прочность.",
+        "Прозрачность."
+      ],
+      "answers": [
+        "Прочность."
+      ],
+      "explanation": "丈夫 выражает прочность или крепость."
+    },
+    {
+      "id": "appearances-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "impression",
+      "kind": "input",
+      "prompt": "Впиши основу прилагательного «пёстрый, броский» для рисунка на плакате.",
+      "ja": "このポスターには＿＿な模様があります。",
+      "answers": [
+        "派手",
+        "はで"
+      ],
+      "explanation": "派手 — な-прилагательное со значением «броский»."
+    },
+    {
+      "id": "appearances-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "impression",
+      "kind": "choice",
+      "prompt": "Какое свойство кажется заметным у этой доски?",
+      "ja": "この板の表面は粗そうです。",
+      "options": [
+        "Шероховатая на ощупь.",
+        "Очень холодная.",
+        "Очень влажная."
+      ],
+      "answers": [
+        "Шероховатая на ощупь."
+      ],
+      "explanation": "粗い（あらい） может описывать грубую, шероховатую поверхность."
+    },
+    {
+      "id": "appearances-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "impression",
+      "kind": "choice",
+      "prompt": "Какое впечатление передано в предложении?",
+      "ja": "この部屋の色は地味そうです。",
+      "options": [
+        "Цвет выглядит слишком светлым.",
+        "Цвет выглядит неброским.",
+        "Цвет выглядит ярким."
+      ],
+      "answers": [
+        "Цвет выглядит неброским."
+      ],
+      "explanation": "地味 — неброский, сдержанный."
+    },
+    {
+      "id": "appearances-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "return",
+      "kind": "input",
+      "prompt": "Впиши словарную форму «заглянуть по дороге» в магазин.",
+      "ja": "帰る前に店に＿＿。",
+      "answers": [
+        "寄る",
+        "よる",
+        "立ち寄る",
+        "たちよる"
+      ],
+      "explanation": "寄る и 立ち寄る означают «зайти ненадолго по пути»."
+    },
+    {
+      "id": "appearances-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "return",
+      "kind": "choice",
+      "prompt": "Куда отлучится участник?",
+      "ja": "更衣室で着替えてきます。",
+      "options": [
+        "В раздевалку.",
+        "В столовую.",
+        "К доске объявлений."
+      ],
+      "answers": [
+        "В раздевалку."
+      ],
+      "explanation": "更衣室 означает «раздевалка»."
+    },
+    {
+      "id": "appearances-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "return",
+      "kind": "input",
+      "prompt": "Впиши словарную форму «добавить» о небольшом количестве воды.",
+      "ja": "水を少し＿＿。",
+      "answers": [
+        "足す",
+        "たす",
+        "加える",
+        "くわえる"
+      ],
+      "explanation": "足す и 加える подходят, когда добавляют немного воды."
+    },
+    {
+      "id": "appearances-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "return",
+      "kind": "choice",
+      "prompt": "Что говорящий сделает, прежде чем вернуться?",
+      "ja": "スマホを充電してきます。",
+      "options": [
+        "Выключит телефон.",
+        "Позвонит на телефоне.",
+        "Ненадолго зарядит телефон."
+      ],
+      "answers": [
+        "Ненадолго зарядит телефон."
+      ],
+      "explanation": "充電する означает «заряжать»."
+    },
+    {
+      "id": "appearances-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "return",
+      "kind": "choice",
+      "prompt": "С каким предметом возвращаются?",
+      "ja": "倉庫から台を運んできます。",
+      "options": [
+        "С подставкой.",
+        "Со стаканом.",
+        "С расписанием."
+      ],
+      "answers": [
+        "С подставкой."
+      ],
+      "explanation": "台 здесь означает «подставка»."
+    }
+  ]
+}

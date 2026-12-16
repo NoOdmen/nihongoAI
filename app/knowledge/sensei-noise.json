@@ -1,0 +1,239 @@
+{
+  "version": "sensei-noise-v1",
+  "items": [
+    {
+      "id": "sensei-noise-01",
+      "prompt": "Как в этом кафе можно получить воду?",
+      "audio": {
+        "file": "sensei-noise-01.mp3",
+        "durationMs": 2180,
+        "sha256": "dd707e7131bc61e6c337eaec78657ebbdefdc2647e5ee9c80ad3da703f1dcf36",
+        "transcript": "お水はセルフサービスです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo. Синтетический фон."
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Попросить официанта принести воду"
+        },
+        {
+          "id": "variant-2",
+          "label": "Налить воду самостоятельно"
+        },
+        {
+          "id": "variant-3",
+          "label": "Купить бутылку воды на кассе"
+        }
+      ],
+      "answerId": "variant-2",
+      "translation": "Воду здесь наливают самостоятельно.",
+      "explanation": "Прислушайтесь к заимствованному слову セルフ. Оно указывает на самообслуживание.",
+      "noise": {
+        "kind": "cafe",
+        "snrDb": 14
+      },
+      "cleanAudio": {
+        "file": "sensei-noise-01-clean.mp3",
+        "durationMs": 2180,
+        "sha256": "12bfab334f40209efd0f11c78a467101fcafc908e8b9634d3ccbf274b128f561",
+        "transcript": "お水はセルフサービスです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "sensei-noise-02",
+      "prompt": "Где нужно расплатиться?",
+      "audio": {
+        "file": "sensei-noise-02.mp3",
+        "durationMs": 2980,
+        "sha256": "743ccd79f99a5a014bb4135678b4980d94a3fb33a47934b95bfea71400982023",
+        "transcript": "お会計は、入口のレジでお願いします。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo. Синтетический фон."
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "За своим столиком"
+        },
+        {
+          "id": "variant-2",
+          "label": "У стойки выдачи заказов"
+        },
+        {
+          "id": "variant-3",
+          "label": "На кассе у входа"
+        }
+      ],
+      "answerId": "variant-3",
+      "translation": "Пожалуйста, оплатите заказ на кассе у входа.",
+      "explanation": "Обратите внимание на слово レジ и следующее за ним で. Частица отмечает место действия.",
+      "noise": {
+        "kind": "cafe",
+        "snrDb": 13
+      },
+      "cleanAudio": {
+        "file": "sensei-noise-02-clean.mp3",
+        "durationMs": 2980,
+        "sha256": "aa8bd6098e94f6ffb6f5eb15cf32ffa5b2135a14d14b990ed0fd2ce74a793013",
+        "transcript": "お会計は、入口のレジでお願いします。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "sensei-noise-03",
+      "prompt": "С какого пути отправляется поезд со всеми остановками?",
+      "audio": {
+        "file": "sensei-noise-03.mp3",
+        "durationMs": 2671,
+        "sha256": "ab70a3993472b12ba54b41fb88ea5fbd59b13b8428f400037fc5fc3ace5732df",
+        "transcript": "各駅停車は、二番線から出ます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo. Синтетический фон."
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Со второго пути"
+        },
+        {
+          "id": "variant-2",
+          "label": "С третьего пути"
+        },
+        {
+          "id": "variant-3",
+          "label": "С первого пути"
+        }
+      ],
+      "answerId": "variant-1",
+      "translation": "Поезд со всеми остановками отправляется со второго пути.",
+      "explanation": "Перед 番線 слышно число. Частица から здесь отмечает место отправления.",
+      "noise": {
+        "kind": "station",
+        "snrDb": 13
+      },
+      "cleanAudio": {
+        "file": "sensei-noise-03-clean.mp3",
+        "durationMs": 2671,
+        "sha256": "76839d7a7c422e119e58daa9c432b72a0f8dedf598abe91dee8f2996e13ecd3e",
+        "transcript": "各駅停車は、二番線から出ます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "sensei-noise-04",
+      "prompt": "Что происходит с западным выходом?",
+      "audio": {
+        "file": "sensei-noise-04.mp3",
+        "durationMs": 3151,
+        "sha256": "1e276b05fba937432474a78acb7876782d5f4c388f25fcd44323b121d250b9ac",
+        "transcript": "西口は、工事のため閉まっています。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo. Синтетический фон."
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Его откроют после перерыва"
+        },
+        {
+          "id": "variant-2",
+          "label": "Он закрыт из-за ремонта"
+        },
+        {
+          "id": "variant-3",
+          "label": "Он открыт, но ведёт на другую улицу"
+        }
+      ],
+      "answerId": "variant-2",
+      "translation": "Западный выход закрыт из-за ремонтных работ.",
+      "explanation": "В этой фразе ため связывает причину с результатом. Окончание глагола описывает текущее состояние.",
+      "noise": {
+        "kind": "station",
+        "snrDb": 12
+      },
+      "cleanAudio": {
+        "file": "sensei-noise-04-clean.mp3",
+        "durationMs": 3151,
+        "sha256": "03cd8ec4cd7cea5f9714c161bd98a21cbeedea7e485bc6184d066f755bc24bb8",
+        "transcript": "西口は、工事のため閉まっています。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "sensei-noise-05",
+      "prompt": "Что надо сделать на следующем углу?",
+      "audio": {
+        "file": "sensei-noise-05.mp3",
+        "durationMs": 2810,
+        "sha256": "63e679e1b1c1ec7ed8b5ad07a3462faedcfa5facbcf2612658ff30cfe9a4d7d8",
+        "transcript": "次の角を左に曲がってください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo. Синтетический фон."
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Повернуть направо"
+        },
+        {
+          "id": "variant-2",
+          "label": "Пройти прямо"
+        },
+        {
+          "id": "variant-3",
+          "label": "Повернуть налево"
+        }
+      ],
+      "answerId": "variant-3",
+      "translation": "На следующем углу поверните налево, пожалуйста.",
+      "explanation": "Прислушайтесь к слову перед частицей に. В указаниях маршрута оно может задавать направление поворота.",
+      "noise": {
+        "kind": "street",
+        "snrDb": 15
+      },
+      "cleanAudio": {
+        "file": "sensei-noise-05-clean.mp3",
+        "durationMs": 2810,
+        "sha256": "762586bca6e28212e7835a5e8eb1c94f7aee868dbf6f2ca2007e86877c04cf4b",
+        "transcript": "次の角を左に曲がってください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "sensei-noise-06",
+      "prompt": "Что сказали о мосте?",
+      "audio": {
+        "file": "sensei-noise-06.mp3",
+        "durationMs": 2351,
+        "sha256": "f645bffa02ec9e4434f6573e607cbc9069dc1e0136b430598c2d756b921b8123",
+        "transcript": "あの橋は、歩いて渡れません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo. Синтетический фон."
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "По нему нельзя пройти пешком"
+        },
+        {
+          "id": "variant-2",
+          "label": "По нему можно пройти только пешком"
+        },
+        {
+          "id": "variant-3",
+          "label": "По нему можно пройти после ремонта"
+        }
+      ],
+      "answerId": "variant-1",
+      "translation": "По тому мосту нельзя пройти пешком.",
+      "explanation": "Вежливое отрицание слышно в конце реплики. Оно выражает невозможность действия.",
+      "noise": {
+        "kind": "street",
+        "snrDb": 13
+      },
+      "cleanAudio": {
+        "file": "sensei-noise-06-clean.mp3",
+        "durationMs": 2351,
+        "sha256": "63bf76fdb1b261ab111596dd22329b425e87b30ea42548e182b9700fd0148b0a",
+        "transcript": "あの橋は、歩いて渡れません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    }
+  ]
+}
