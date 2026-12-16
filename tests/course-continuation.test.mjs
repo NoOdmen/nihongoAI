@@ -43,6 +43,20 @@ function assertPreparationLink(step) {
   return origin;
 }
 
+async function completeKanaFoundations(api, profileId) {
+  const base = JSON.parse(await readFile(join(knowledge, 'foundations.json'), 'utf8'));
+  const reading = JSON.parse(await readFile(join(knowledge, 'foundations-reading.json'), 'utf8'));
+  const path = 'foundations?route=kana';
+  const { attemptContext, version } = await api(path);
+  for (const unit of [...base.units.slice(0, 2), ...reading.units, ...base.units.slice(2)]) {
+    for (const item of unit.probeId ? [unit.exercises[0]] : unit.exercises) {
+      await api(path, { profileId, version, attemptContext, attemptRevision: 0, exerciseId: item.id,
+        requestId: randomUUID(), answer: item.answers[0] });
+    }
+  }
+  assert.equal((await api(path)).remaining, 0);
+}
+
 test('После письменности можно начать основную цель без обязательных старых сцен', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'nihongo-intro-'));
   const server = await launch(root, dir);
@@ -61,17 +75,7 @@ test('После письменности можно начать основну
   }
   const { profileId } = await api('session');
   await api('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null });
-  const base = JSON.parse(await readFile(join(knowledge, 'foundations.json'), 'utf8'));
-  const reading = JSON.parse(await readFile(join(knowledge, 'foundations-reading.json'), 'utf8'));
-  const path = 'foundations?route=kana';
-  const { attemptContext, version } = await api(path);
-  for (const unit of [...base.units.slice(0, 2), ...reading.units, ...base.units.slice(2)]) {
-    for (const item of unit.probeId ? [unit.exercises[0]] : unit.exercises) {
-      await api(path, { profileId, version, attemptContext, attemptRevision: 0, exerciseId: item.id,
-        requestId: randomUUID(), answer: item.answers[0] });
-    }
-  }
-  assert.equal((await api(path)).remaining, 0);
+  await completeKanaFoundations(api, profileId);
   const lateTopic = 'n4-plain-forms-and-plans';
   const later = practice.byTopicSkill.get(lateTopic + ':writing');
   const view = await api('recovery-practice?block=' + later.id);
@@ -86,6 +90,96 @@ test('После письменности можно начать основну
     assert.equal(first.action, 'course');
   }
   assert.deepEqual((await api('progress/export')).attempts, []);
+});
+
+test('Сохранённая практика позднего урока оставляет добавленные этапы раннего урока по выбору', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'nihongo-later-practice-'));
+  const server = await launch(root, dir);
+  t.after(async () => {
+    await server.stop();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  async function api(path, body, method = 'POST') {
+    const response = await fetch(server.url + '/api/' + path, body && {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(data).slice(0, 250));
+    return data;
+  }
+
+  const { profileId } = await api('session');
+  await api('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
+  await completeKanaFoundations(api, profileId);
+  const topicId = 'n5-nominal-identity';
+  const grammar = practice.byTopicSkill.get(recoveryPracticeKey(topicId, 'grammar'));
+  const reading = practice.byTopicSkill.get(recoveryPracticeKey(topicId, 'reading'));
+  const preparationPath = 'lesson-preparation?topic=' + topicId;
+  const plans = () => Promise.all(['study-plan?mode=today&home=1', 'study-plan?mode=today', 'sensei-session'].map(path => api(path)));
+  const links = plans => plans.map(plan => studyStep(plan.steps[0], course).href);
+  const practiceAction = (page, view, action, extra = {}) => api(page, {
+    profileId, version: view.version, revision: view.revision, attemptContext: view.attemptContext,
+    action, requestId: randomUUID(), ...extra,
+  });
+  const later = await api('requests');
+  assert.equal(later.revision, 0);
+  assert.ok(later.actions.includes('start'));
+  const before = await plans();
+  for (const plan of before) {
+    assert.equal(plan.steps[0].blockId, grammar.id);
+    assert.deepEqual(plan.steps[0].preparation, { phase: 'words', action: 'start' });
+    assertPreparationLink(plan.steps[0]);
+  }
+  const words = await api(preparationPath);
+  const origin = coursePracticeHref({ blockId: grammar.id });
+  const wordsInProgress = await practiceAction('lesson-preparation', words, 'next', {
+    topicId, itemId: words.itemId, origin,
+  });
+  assert.equal(wordsInProgress.phase, 'words');
+  for (const plan of await plans()) assert.deepEqual(plan.steps[0].preparation, { phase: 'words', action: 'resume' });
+
+  const question = await practiceAction('requests', later, 'start');
+  assert.equal(question.question.id, 'requests-intro-01');
+  const lateAnswer = await practiceAction('requests', question, 'answer', {
+    questionId: question.question.id, answer: 'Посмотреть на зелёный знак.',
+  });
+  assert.equal(lateAnswer.feedback.status, 'correct');
+  const afterWords = await plans();
+  const kanji = await practiceAction('lesson-preparation', wordsInProgress, 'skip-phase', {
+    topicId, itemId: wordsInProgress.itemId, origin,
+  });
+  assert.equal(kanji.phase, 'kanji');
+  const after = await plans();
+  for (const plan of after) {
+    assert.equal(plan.steps[0].blockId, grammar.id);
+    assert.ok(plan.preparations.some(item => item.topicId === topicId && item.phase === 'kanji'));
+  }
+  assert.deepEqual(await api(preparationPath), kanji);
+  assert.equal((await api('identity')).stats.answered, 0);
+  assert.deepEqual((await api('progress/export')).recoveryPractice?.attempts ?? [], []);
+
+  const grammarView = await api('recovery-practice?block=' + grammar.id);
+  const accepted = await api('recovery-practice', {
+    profileId, requestId: randomUUID(), blockId: grammar.id, version: grammar.version,
+    exerciseId: grammar.exercise.id, answer: grammar.exercise.answers[0], ...practiceBinding(grammarView),
+  });
+  assert.equal(accepted.feedback.status, 'correct');
+  assert.equal(accepted.route.next.id, reading.id);
+  const next = await plans();
+  for (const plan of next) {
+    assert.equal(plan.steps[0].blockId, reading.id);
+    assert.equal(plan.identity.action, 'start');
+  }
+  assert.deepEqual(await api('requests'), lateAnswer);
+  assert.deepEqual((await api('progress/export')).recoveryPractice.attempts.map(item => item.blockId), [grammar.id]);
+  assert.deepEqual({
+    grammarFromWords: links(afterWords), grammarFromKanji: links(after),
+    reading: links(next), feedbackStep: accepted.route.next.step,
+  }, {
+    grammarFromWords: afterWords.map(() => origin), grammarFromKanji: after.map(() => origin),
+    reading: next.map(() => coursePracticeHref({ blockId: reading.id })),
+    feedbackStep: undefined,
+  });
 });
 
 test('После вводного курса план следует Minna до открытого пробела или входных проб N4', async t => {
