@@ -1,3 +1,4 @@
+import { createAnswerDraft } from './answer-draft.js';
 import { lessonAudioButton, lessonText } from './lesson-sound.js';
 
 const endpoint = 'lesson-preparation';
@@ -14,6 +15,7 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const changed = 'Подготовка обновилась. Проверьте текущий шаг.';
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 const text = value => typeof value === 'string';
+const writtenQuestion = data => data?.step === 'question' && data.question?.kind === 'input' && !data.question.audio;
 const japanese = value => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) && !/\p{Script=Cyrillic}/u.test(value)
   ? ' lang="ja"' : '';
 
@@ -74,9 +76,9 @@ function preparationDrafts(profileId, topicId) {
       return { ...value, key };
     } catch { return undefined; }
   }
-  function save(scope, answer, { archived = false, retry, order = (list()[0]?.order ?? 0) + 1 } = {}) {
+  function save(scope, answer, { archived = false, retry, sync, kind = 'written', order = (list()[0]?.order ?? 0) + 1 } = {}) {
     try {
-      const value = { scope, answer, archived, retry, order };
+      const value = { scope, answer, archived, kind, retry, sync, order };
       // Each write owns its key. A late acknowledgement can only remove its exact record.
       const key = prefix + crypto.randomUUID();
       localStorage.setItem(key, JSON.stringify(value));
@@ -113,16 +115,19 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
   const destination = text(continueHref) && continueHref.startsWith('#/') ? continueHref : '#/today';
   const drafts = preparationDrafts(profileId, topicId);
   const originHash = originFingerprint(origin);
-  let view, accepted, pending, stopAudio, loadedSessionContext;
+  let view, accepted, pending, stopAudio, loadedSessionContext, sharedDraft, hiddenDraftKey;
+  let copyOnlyRemote = '';
   let busy = false;
   let confirmSkip = false;
   let heard = false;
   let composing = false;
   let imeEnter = false;
   let imeEnterTimer;
+  let refreshAfterComposition = false;
   let draft = '';
   let draftEntry;
   let previousDraft = '';
+  let previousAlternative = '';
   let canCopyWithoutView = false;
   let fingerprint;
   let error = '';
@@ -142,11 +147,18 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     return draftEntry ? 'Черновик сохранён в этом браузере.' : 'Черновик доступен в этой вкладке.';
   }
 
+  function currentDraftText() {
+    return (pending && JSON.parse(pending).answer) ?? sharedDraft?.textForCopy() ?? draft;
+  }
+
   function previousDraftContent() {
     return `<details class="feedback-source" data-preparation-previous-draft open>
       <summary>Прежний текст ответа</summary>
       <textarea readonly rows="2" lang="ja" aria-label="Прежний текст ответа">\n${escape(previousDraft)}</textarea>
       ${button('copy-draft', 'Скопировать текст')}
+      ${previousAlternative ? `<textarea readonly rows="2" lang="ja" aria-label="Другой прежний ответ"
+        data-preparation-other-answer>\n${escape(previousAlternative)}</textarea>
+        ${button('copy-other-draft', 'Скопировать другой текст')}` : ''}
       <p class="meta" role="status" data-preparation-copy-status></p>
     </details>`;
   }
@@ -203,7 +215,8 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
       ${needsAudio ? audioContent(audio, disabled) : ''}
       <form data-preparation-answer aria-describedby="lesson-preparation-prompt">
         ${available.includes('answer') ? input : ''}
-        <p class="meta" role="status" data-preparation-draft-status>${draftStatus()}</p>
+        ${writtenQuestion(view) && !pending ? '<div data-preparation-shared-draft></div>' :
+          `<p class="meta" role="status" data-preparation-draft-status>${draftStatus()}</p>`}
         <div class="actions">
           ${available.includes('answer') ? button('answer', labels.answer, 'primary', answerDisabled, 'submit') : ''}
           ${available.includes('skip') ? button('skip', labels.skip, 'outline', disabled) : ''}
@@ -271,6 +284,14 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
         ${!busy && !pending && !view && profileId ? button('reload', 'Загрузить ещё раз', 'primary') : ''}
       </div>` : ''}
     </section>`;
+    if (writtenQuestion(view) && !pending) {
+      const field = root.querySelector('[data-preparation-answer] input[type="text"]');
+      const panel = root.querySelector('[data-preparation-shared-draft]');
+      if (field && panel) {
+        sharedDraft ??= openSharedDraft(view);
+        sharedDraft.attach(field, panel);
+      }
+    }
     if (step === 'question' && !confirmSkip) bindAudio();
     if (focus) {
       const byStep = { question: '#lesson-preparation-prompt', feedback: '.feedback h3' };
@@ -341,39 +362,145 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     };
   }
 
-  function requestBody(data, action, requestId, answer, listened) {
+  function requestBody(data, action, requestId, answer, listened, receipt) {
     const { attemptContext, version, revision, itemId } = data;
     return JSON.stringify({ topicId, profileId, attemptContext, version, revision, itemId,
       requestId, action, ...(origin ? { origin } : {}),
-      ...(action === 'answer' ? { answer, ...(listened ? { heard: true } : {}) } : {}) });
+      ...(action === 'answer' ? { answer, ...(listened ? { heard: true } : {}), ...(receipt ? { draft: receipt } : {}) } : {}) });
+  }
+
+  function retryFingerprint(receipt) {
+    // Older clients cannot replay a command that carries a shared draft receipt.
+    return fingerprint !== null && receipt ? 'shared:' + fingerprint : fingerprint;
   }
 
   function canRestoreAnswer(data, entry) {
     const { question } = data;
-    if (!question || entry.archived || entry.scope !== draftScope(data)) return false;
+    if (data.step !== 'question' || !question || entry.archived || entry.scope !== draftScope(data)) return false;
     if (question.kind === 'choice' && entry.answer && !question.options.includes(entry.answer)) return false;
     const retry = entry.retry;
-    return !retry || fingerprint !== null && retry.fingerprint === fingerprint && uuid.test(retry.requestId) &&
-      retry.heard === Boolean(question.audio);
+    if (!retry) return writtenQuestion(data);
+    const receipt = retry.receipt;
+    const validReceipt = !receipt || writtenQuestion(data) && receipt.profileId === profileId &&
+      receipt.itemId === data.itemId && receipt.attemptContext === data.attemptContext && uuid.test(receipt.writer) &&
+      integer(receipt.revision) && integer(receipt.generation);
+    return fingerprint !== null && retry.fingerprint === retryFingerprint(receipt) && uuid.test(retry.requestId) &&
+      retry.heard === Boolean(question.audio) && validReceipt;
   }
 
   function restoreDraft(data, copyOnly) {
     const entries = drafts.list();
-    const entry = !copyOnly && data.step === 'question' ? entries.find(item => canRestoreAnswer(data, item)) : undefined;
-    previousDraft ||= entries.find(item => item !== entry && item.answer)?.answer ?? '';
+    const sameScope = entries.find(item => !item.archived && item.scope === draftScope(data));
+    const entry = !copyOnly && canRestoreAnswer(data, sameScope ?? {}) ? sameScope : undefined;
+    hiddenDraftKey = !entry ? sameScope?.key : undefined;
+    if (!previousDraft) {
+      const copy = entries.find(item => item !== entry && (item.answer || item.sync?.archivedLocal && item.sync.archived) &&
+        (item.kind === 'written' || !item.kind && writtenQuestion(data) && item.scope === draftScope(data)));
+      previousDraft = copy?.answer || copy?.sync?.archived || '';
+      previousAlternative = copy?.sync?.archivedLocal && copy.sync.archived !== previousDraft ? copy.sync.archived : '';
+    }
+    const sameArchive = entries.find(item => item.archived && item.scope === draftScope(data));
+    copyOnlyRemote = !entry && (copyOnly || hiddenDraftKey || sameArchive)
+      ? sameScope?.answer || sameArchive?.answer || previousDraft : '';
     draft = entry?.answer ?? '';
     draftEntry = entry;
     const { retry } = entry ?? {};
-    if (retry) pending = requestBody(data, 'answer', retry.requestId, draft, retry.heard);
+    if (retry) pending = requestBody(data, 'answer', retry.requestId, draft, retry.heard, retry.receipt);
+  }
+
+  function localAlternative(answer) {
+    const stored = draftEntry?.sync;
+    const alternatives = [stored?.archivedLocal && stored.archived, sharedDraft?.localArchive()];
+    return alternatives.find(text => text && text !== answer) ?? '';
+  }
+
+  function keepCopy(answer, alternative = '') {
+    previousDraft = answer;
+    previousAlternative = alternative;
+    drafts.save(draftScope(view), answer, {
+      archived: true, order: draftEntry?.order ?? 0,
+      ...(alternative && { sync: { archived: alternative, archivedLocal: true } }),
+    });
   }
 
   function archiveDraft() {
-    if (!draft) return;
-    previousDraft = draft;
-    if (view) drafts.save(draftScope(view), draft, { archived: true, order: draftEntry?.order ?? 0 });
+    const answer = currentDraftText();
+    if (answer && writtenQuestion(view)) keepCopy(answer, localAlternative(answer));
     drafts.remove(draftEntry);
     draft = '';
     draftEntry = undefined;
+  }
+
+  function closeSharedDraft(flush) {
+    sharedDraft?.close({ flush });
+    sharedDraft = undefined;
+  }
+
+  function sharedDraftStore(data) {
+    const scope = draftScope(data);
+    const latest = () => drafts.list().find(entry => !entry.archived && entry.scope === scope);
+    return {
+      read() {
+        const entry = latest();
+        if (!entry || entry.retry || entry.key === hiddenDraftKey) return null;
+        return { version: data.version, attemptContext: data.attemptContext, text: entry.answer,
+          ...(entry.sync ?? { dirty: Boolean(entry.answer), revision: null, generation: null }) };
+      },
+      write(state, edit) {
+        const entry = latest();
+        if (!edit && entry && (entry.retry || entry.key === hiddenDraftKey)) return false;
+        if (!state) {
+          drafts.remove(entry);
+          if (view === data) draftEntry = undefined;
+          return true;
+        }
+        const { text: answer, version, attemptContext, ...sync } = state;
+        if (sync.archived === answer) {
+          delete sync.archived;
+          delete sync.archivedLocal;
+        }
+        const saved = drafts.save(scope, answer, { sync });
+        if (view === data && saved) draftEntry = saved;
+        return Boolean(saved);
+      },
+    };
+  }
+
+  function openSharedDraft(data) {
+    const appContext = loadedSessionContext;
+    const draftRequest = async (path, options) => {
+      try {
+        if (appContext !== sessionContext?.()) throw Object.assign(new Error(), { status: 409, code: 'stale_session' });
+        const result = await request(path, options);
+        if (!current() || appContext !== sessionContext?.()) {
+          throw Object.assign(new Error(), { status: 409, code: 'stale_session' });
+        }
+        return result;
+      } catch (failure) {
+        if ([401, 403].includes(failure.status)) {
+          throw Object.assign(new Error(), { status: failure.status, code: 'profile_changed' });
+        }
+        throw failure;
+      }
+    };
+    return createAnswerDraft({
+      mode: 'preparation', profileId, lessonId: topicId, exerciseId: data.itemId,
+      version: data.version, attemptContext: data.attemptContext,
+    }, draftRequest, draft, {
+      localStore: sharedDraftStore(data),
+      copyOnlyRemote,
+      onStale({ code }) {
+        queueMicrotask(() => {
+          if (!current() || view !== data || busy || pending || !sharedDraft?.unavailable()) return;
+          archiveDraft();
+          closeSharedDraft(false);
+          canCopyWithoutView = code === 'stale_question' || !code;
+          confirmSkip = false;
+          view = undefined;
+          void load(true, changed, ['stale_session', 'profile_changed'].includes(code));
+        });
+      },
+    });
   }
 
   function useView(data, { sent = false, submittedAnswer = false, copyOnly = false } = {}) {
@@ -389,12 +516,19 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
       view.question.prompt === data.question.prompt && view.question.audio === data.question.audio;
     if (sent) pending = undefined;
     if (submittedAnswer) {
+      const alternative = localAlternative(draft);
+      if (alternative && writtenQuestion(view)) keepCopy(alternative);
       drafts.remove(draftEntry);
       draft = '';
       draftEntry = undefined;
     }
     if (!sameQuestion) {
-      previousDraft = draft || previousDraft;
+      const unsubmitted = !submittedAnswer && writtenQuestion(view) && currentDraftText();
+      if (unsubmitted) {
+        previousDraft = unsubmitted;
+        previousAlternative = localAlternative(unsubmitted);
+      }
+      closeSharedDraft(false);
       heard = false;
       restoreDraft(data, copyOnly);
     }
@@ -455,6 +589,7 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     if (loadedSessionContext !== sessionContext?.()) {
       canCopyWithoutView = false;
       archiveDraft();
+      closeSharedDraft(false);
       view = pending = undefined;
       confirmSkip = false;
       heard = false;
@@ -465,10 +600,15 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     if (!pending) {
       const requestId = crypto.randomUUID();
       const listened = submittedAnswer && Boolean(view.question.audio) && heard;
-      pending = requestBody(view, action, requestId, answer, listened);
+      const rawReceipt = submittedAnswer && sharedDraft?.receipt();
+      const receipt = rawReceipt ? { ...rawReceipt, itemId: view.itemId, attemptContext: view.attemptContext } : undefined;
+      sharedDraft?.pause();
+      pending = requestBody(view, action, requestId, answer, listened, receipt);
       if (submittedAnswer) {
         draft = answer;
-        draftEntry = drafts.save(draftScope(view), draft, { retry: { requestId, fingerprint, heard: listened } });
+        const sync = draftEntry?.answer === answer ? draftEntry.sync : undefined;
+        draftEntry = drafts.save(draftScope(view), draft, { sync, kind: writtenQuestion(view) ? 'written' : 'submitted',
+          retry: { requestId, fingerprint: retryFingerprint(receipt), heard: listened, receipt } });
       }
     }
     confirmSkip = false;
@@ -490,12 +630,20 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
       reload = refreshProfile || failure.status === 409;
       if (reload) {
         archiveDraft();
-        canCopyWithoutView = !refreshProfile && failure.code === 'preparation_changed';
+        closeSharedDraft(false);
+        canCopyWithoutView = !refreshProfile && ['preparation_changed', 'stale_draft'].includes(failure.code);
         view = pending = undefined;
         heard = false;
       } else if (failure.status >= 400 && failure.status < 500) {
         pending = undefined;
-        if (submittedAnswer) draftEntry = drafts.unlock(draftEntry);
+        if (submittedAnswer) {
+          if (writtenQuestion(view)) draftEntry = drafts.unlock(draftEntry);
+          else {
+            drafts.remove(draftEntry);
+            draftEntry = undefined;
+          }
+          closeSharedDraft(false);
+        } else sharedDraft?.resume();
         error = 'Действие отклонено. Проверьте ответ и попробуйте ещё раз.';
       } else {
         error = 'Сервер не подтвердил действие. Можно повторить отправку.';
@@ -515,13 +663,13 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
   function updateDraft(answer) {
     if (!view || view.step !== 'question' || busy || pending || confirmSkip || answer === draft) return;
     draft = answer.slice(0, 240);
-    draftEntry = drafts.save(draftScope(view), draft);
+    if (writtenQuestion(view)) draftEntry = drafts.save(draftScope(view), draft);
     const status = root.querySelector('[data-preparation-draft-status]');
     if (status && status.textContent !== draftStatus()) status.textContent = draftStatus();
   }
 
-  function copyPrevious() {
-    const field = root.querySelector('[data-preparation-previous-draft] textarea');
+  function copyPrevious(alternative) {
+    const field = root.querySelector(alternative ? '[data-preparation-other-answer]' : '[data-preparation-previous-draft] textarea');
     if (!field) return;
     field.focus();
     field.select();
@@ -531,12 +679,21 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     }).catch(() => {});
   }
 
+  function refreshDraft() {
+    if (composing || sharedDraft?.isComposing()) refreshAfterComposition = true;
+    else if (!busy && !pending) void sharedDraft?.refresh();
+  }
+
+  const window = root.ownerDocument?.defaultView;
+  window?.addEventListener('focus', refreshDraft, { signal });
+  window?.addEventListener('pageshow', refreshDraft, { signal });
+
   root.addEventListener('click', event => {
     const control = event.target.closest('[data-preparation-action]');
     if (!control || control.disabled || busy) return;
     const action = control.dataset.preparationAction;
-    if (action === 'copy-draft') {
-      copyPrevious();
+    if (action === 'copy-draft' || action === 'copy-other-draft') {
+      copyPrevious(action === 'copy-other-draft');
       return;
     }
     if (composing || imeEnter) return;
@@ -555,10 +712,14 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
   root.addEventListener('compositionend', event => {
     if (event.target.name !== 'answer') return;
     composing = false;
-    updateDraft(event.target.value);
+    if (!sharedDraft) updateDraft(event.target.value);
+    if (refreshAfterComposition) {
+      refreshAfterComposition = false;
+      refreshDraft();
+    }
   }, { signal });
   root.addEventListener('input', event => {
-    if (event.target.name === 'answer' && !composing && !event.isComposing) updateDraft(event.target.value);
+    if (event.target.name === 'answer' && !sharedDraft && !composing && !event.isComposing) updateDraft(event.target.value);
   }, { signal });
   root.addEventListener('keydown', event => {
     const imeKey = event.keyCode === 229 || event.key === 'Enter' && (composing || event.isComposing);
@@ -574,7 +735,8 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
   root.addEventListener('submit', event => {
     if (!event.target.matches('[data-preparation-answer]')) return;
     event.preventDefault();
-    if (busy || pending || composing || imeEnter || confirmSkip || view?.step !== 'question' || view.question.audio != null && !heard) return;
+    if (busy || pending || composing || imeEnter || sharedDraft?.blocksSubmit() ||
+        confirmSkip || view?.step !== 'question' || view.question.audio != null && !heard) return;
     const answer = new FormData(event.target).get('answer');
     if (text(answer) && answer.trim()) void send('answer', answer);
   }, { signal });
@@ -582,6 +744,7 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
   else render();
   return () => {
     life.abort();
+    closeSharedDraft(!pending);
     clearTimeout(imeEnterTimer);
     stopAudio?.();
   };
