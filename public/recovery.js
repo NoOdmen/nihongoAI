@@ -158,19 +158,26 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
 
   function feedbackScreen({ feedback, question, textAlternative }) {
+    const spoken = skillId === 'speaking' || question?.spoken;
+    const speechReview = spoken && feedback.status === 'review';
     const label = feedback.skipReason === 'recognition' ? 'Расшифровка отклонена' :
-      { correct: 'Верно', incorrect: 'Разберём ответ', skipped: 'Задание пропущено', review: 'Нужно сверить' }[feedback.status];
-    return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}">
+      speechReview ? 'Устный ответ на сверке' :
+        { correct: 'Верно', incorrect: 'Разберём ответ', skipped: 'Задание пропущено', review: 'Нужно сверить' }[feedback.status];
+    const feedbackClass = speechReview ? 'lesson-route-example' : feedback.status === 'incorrect' ? 'feedback incorrect' : 'feedback';
+    return `<div class="${feedbackClass}">
         <p class="feedback-title">${label}</p>
         ${feedback.skipReason === 'recognition' ? '<p>Задание можно снова пройти в следующей проверке.</p>' : ''}
         ${feedback.status !== 'review' ? assessmentDetails(feedback.assessment, escape) : ''}
-        ${skillId === 'speaking' && feedback.status !== 'skipped' ? speakingNote : ''}
+        ${spoken && feedback.status !== 'skipped' && !speechReview ? speakingNote : ''}
         ${feedback.practice ? '<p>Повторная практика.</p>' : ''}
-        ${feedback.status === 'review' ? `<p>Ответ сохранён для сверки. Оценка навыка учитывает проверенные ответы.</p>
-        <p>Ваш ответ</p><p class="prompt-ja" lang="ja">${escape(feedback.reviewAnswer)}</p><p>Пример ответа</p>` : ''}
-        ${feedback.status !== 'skipped' && feedback.expected ? `<p class="prompt-ja" lang="${question?.audio ? 'ru' : 'ja'}">${escape(feedback.expected)}</p>` : ''}
-        ${recoveryAudioTranscript(feedback, question?.audio, escape)}
-        ${feedback.status !== 'skipped' && feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
+        ${speechReview ? '<p>Отметка сохранена без зачёта. Произношение не оценивалось.</p>' :
+          feedback.status === 'review' ? `<p>Ответ сохранён для сверки. Оценка навыка учитывает проверенные ответы.</p>
+          ${feedback.reviewAnswer ? `<p>Ваш ответ</p><p class="prompt-ja" lang="ja">${escape(feedback.reviewAnswer)}</p>` : ''}
+          ${feedback.expected ? '<p>Пример ответа</p>' : ''}` : ''}
+        ${!speechReview && feedback.status !== 'skipped' && feedback.expected
+          ? `<p class="prompt-ja" lang="${question?.audio ? 'ru' : 'ja'}">${escape(feedback.expected)}</p>` : ''}
+        ${!speechReview ? recoveryAudioTranscript(feedback, question?.audio, escape) : ''}
+        ${!speechReview && feedback.status !== 'skipped' && feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
         ${feedbackSource(feedback.source)}
       </div>
       <div class="actions">${actButton('advance', 'Продолжить')}${feedback.status === 'skipped' && !view.pending
@@ -225,6 +232,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         : 'Эти ответы помогают выбрать сложность. Самостоятельное применение проверяется на новой задаче без подсказки, удержание — после перерыва.';
     return `<p><strong>${escape(status(result))}</strong></p>
       <p class="meta">${note}</p>
+      ${skillId === 'speaking' && result.checkedBands?.some(band => band.review > 0)
+        ? '<p class="meta">Реплики на сверке не входят в оценку навыка.</p>' : ''}
       ${result.checkedBands?.length ? `<ul class="recovery-bands">${result.checkedBands.map(band => `<li>
         <strong>${escape(band.level)}</strong>
         · верно ${band.correct} · к разбору ${band.incorrect} · пропущено ${band.skipped}
@@ -242,6 +251,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
 
   function reviewAnswers(result) {
+    if (skillId === 'speaking') return '';
     const answers = result.attempts?.filter(attempt => attempt.status === 'review' && attempt.reviewAnswer);
     return answers?.length ? `<details class="recovery-topics">
       <summary>Ответы для сверки</summary>
@@ -252,9 +262,11 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   function historyEntry(result) {
     const bands = result.checkedBands;
     const recognition = bands?.reduce((total, band) => total + (band.recognition ?? 0), 0);
+    const review = bands?.reduce((total, band) => total + (band.review ?? 0), 0);
     const details = bands?.length ? ' · Диапазоны ' + bands.map(({ level }) => level).join(', ') +
       ' · Пропущено ' + bands.reduce((total, { skipped }) => total + (skipped ?? 0), 0) : '';
     return `<li>${date(result.completedAt)} · ${escape(status(result) + details)}
+      ${review ? ` · Нужна сверка ${escape(String(review))}` : ''}
       ${recognition ? ` · Расшифровка отклонена ${recognition}` : ''}${reviewAnswers(result)}</li>`;
   }
 

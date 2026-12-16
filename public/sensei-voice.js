@@ -2,6 +2,7 @@ import { mountSpeechObservation } from './speech-observations.js';
 
 const audioTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'];
 const acceptedTypes = new Set(audioTypes.map(type => type.split(';')[0]));
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 function stopTracks(stream) {
   for (const track of stream.getTracks()) {
     if (track.readyState !== 'ended') track.stop();
@@ -44,6 +45,7 @@ export function mountSenseiVoice(root, {
   let transcript = '';
   let observation = null;
   let reviewTicket = null;
+  let reviewOnly = false;
   let reviewRejected = false;
   let status = '';
   let error = '';
@@ -57,7 +59,7 @@ export function mountSenseiVoice(root, {
       <p class="sensei-voice-title">Распознанный текст</p>
       <p class="sensei-voice-transcript" lang="ja"></p>
       <div data-voice-observation hidden></div>
-      <p class="sensei-voice-unscored" hidden>Для этой формулировки пока нет автоматической оценки. Можно записать другой ответ или пропустить.</p>
+      <p class="sensei-voice-unscored" hidden></p>
       ${speaking ? `<p class="sensei-voice-rejected" role="status" tabindex="-1" hidden>Расшифровка отклонена. Можно прослушать запись или распознать её повторно.</p>
         <button class="button outline" type="button" data-voice="reject" hidden>Распознано неверно</button>
         ${speaking.skipRejected ? '<button class="button outline" type="button" data-voice="skip-rejected" hidden>Пропустить из-за распознавания</button>' : ''}` : ''}
@@ -99,8 +101,15 @@ export function mountSenseiVoice(root, {
     preview.hidden = !transcript;
     previewText.textContent = transcript;
     updateObservation(transcript ? observation : null);
-    unscored.hidden = !speaking || reviewTicket !== null || reviewRejected;
-    buttons.get('insert').hidden = Boolean(speaking) && reviewTicket === null;
+    unscored.hidden = !speaking || !transcript || reviewTicket !== null && !reviewOnly || reviewRejected;
+    if (speaking) {
+      unscored.textContent = reviewOnly
+        ? 'Если расшифровка верна, сохраните отметку для сверки. Она не влияет на оценку.'
+        : 'Для этой формулировки пока нет автоматической оценки. Можно записать другой ответ или пропустить.';
+      const confirm = buttons.get('insert');
+      confirm.hidden = reviewTicket === null;
+      confirm.textContent = reviewOnly ? 'Подтвердить и сохранить на сверку' : 'Подтвердить распознавание';
+    }
     if (speaking) {
       rejected.hidden = !reviewRejected;
       buttons.get('reject').hidden = !transcript || reviewRejected;
@@ -137,15 +146,20 @@ export function mountSenseiVoice(root, {
     }
   }
 
+  function clearPreview() {
+    transcript = '';
+    observation = null;
+    reviewTicket = null;
+    reviewOnly = false;
+    reviewRejected = false;
+  }
+
   function discard() {
     opening = null;
     disposeRecording();
     lookup?.abort();
     lookup = null;
-    transcript = '';
-    observation = null;
-    reviewTicket = null;
-    reviewRejected = false;
+    clearPreview();
     if (clip) {
       audio.pause();
       audio.removeAttribute('src');
@@ -296,10 +310,7 @@ export function mountSenseiVoice(root, {
     const task = new AbortController();
     const focused = panel.contains(document.activeElement);
     lookup = task;
-    transcript = '';
-    observation = null;
-    reviewTicket = null;
-    reviewRejected = false;
+    clearPreview();
     status = comparison ? 'Сравниваем записи…' : 'Распознаём запись…';
     error = '';
     comparison?.clear();
@@ -325,10 +336,13 @@ export function mountSenseiVoice(root, {
         throw new Error('Проверьте ответ распознавания.');
       }
       if (speaking) {
-        if (data.ticket !== null && (typeof data.ticket !== 'string' || !data.ticket.trim())) {
+        const needsReview = data.reviewOnly === true;
+        if (needsReview ? typeof data.ticket !== 'string' || !uuid.test(data.ticket) :
+          data.ticket !== null && (typeof data.ticket !== 'string' || !data.ticket.trim())) {
           throw new Error('Сервер не подтвердил возможность оценки.');
         }
         reviewTicket = data.ticket;
+        reviewOnly = needsReview;
       }
       transcript = data.text.trim();
       observation = data.observation ?? null;
@@ -374,17 +388,21 @@ export function mountSenseiVoice(root, {
     else if (action === 'reject' && transcript && !reviewRejected) {
       reviewRejected = true;
       reviewTicket = null;
+      reviewOnly = false;
       observation = null;
       render();
       rejected.focus();
     } else if (action === 'skip-rejected' && reviewRejected) speaking.skipRejected();
     else if (action === 'insert' && transcript) {
-      observation = null;
-      updateObservation(null);
       if (speaking) {
-        if (reviewTicket !== null) speaking.confirm(reviewTicket);
+        const ticket = reviewTicket;
+        if (ticket === null) return;
+        discard();
+        speaking.confirm(ticket);
         return;
       }
+      observation = null;
+      updateObservation(null);
       status = 'Текст вставлен в черновик. Его можно отредактировать.';
       onTranscript(transcript);
       render();

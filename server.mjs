@@ -1320,7 +1320,8 @@ function furthestCourseWork(savedFor) {
   };
   let latest = 0;
   const history = progress.recoveryPracticeProgress?.exportHistory();
-  for (const { blockId } of [...(history?.attempts ?? []), ...(history?.guidedInputs ?? [])]) {
+  for (const { blockId, voiceReview } of [...(history?.attempts ?? []), ...(history?.guidedInputs ?? [])]) {
+    if (voiceReview) continue;
     const block = recoveryPractice.blocks.get(blockId) ?? recoveryVariants.byId.get(blockId)?.base;
     latest = Math.max(latest, position(block?.topicId));
   }
@@ -1393,7 +1394,7 @@ function nextRecoveryStep(previousLevel, continuation, resumePurpose) {
   const diagnostics = progress.recoveryProgress;
   const practice = progress.recoveryPracticeProgress;
   if (!diagnostics || !practice) return continuation;
-  const latest = block => practice.latest(block.id, block.version);
+  const latest = block => practice.latest(block.id, block.version, { includeVoiceReview: false });
   return selectRecoveryNextStep({
     bank: recoveryBank, skills: recoverySkills, practice: recoveryPractice.byTopicSkill,
     voiceAvailable: voiceAvailability.transcription,
@@ -1549,7 +1550,7 @@ function selectedRecoveryStep({ target: { topicId, skillId }, previousLevel }) {
   const answer = history.evidence.findLast(item => item.topicId === topicId && item.level === topic.level &&
     item.practice === false && ['correct', 'incorrect'].includes(item.status));
   const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
-  const practice = block && progress.recoveryPracticeProgress.latest(block.id, block.version);
+  const practice = block && progress.recoveryPracticeProgress.latest(block.id, block.version, { includeVoiceReview: false });
   const target = recoveryTargetPreview(topic, skillId, history, now);
   const kanaFollowUp = skillId === 'kana' && selectRecoveryKanaFollowUp([...recoveryBank.questions.values()]
     .filter(question => question.topicId === topicId && !history.reviewedIds.has(question.id) &&
@@ -2285,10 +2286,10 @@ async function previewSpeaking(request, response) {
   if (!exercise) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
   await transcribeLocalVoice(request, response, (text, observation) => {
     if (currentExercise() !== exercise) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
-    const correct = gradeSpeaking(exercise, text);
-    const ticket = correct === null ? null :
-      speakingReviews.issue(speakingScope({ profileId, version, exerciseId, revision, blockId }), correct, observation?.durationMs);
-    return { profileId, text, ticket, observation };
+    const result = gradeSpeaking(exercise, text, { reviewUnlisted: true });
+    const ticket = result === null ? null :
+      speakingReviews.issue(speakingScope({ profileId, version, exerciseId, revision, blockId }), result, observation?.durationMs);
+    return { profileId, text, ticket, observation, ...(result === 'review' && { reviewOnly: true }) };
   }, { forAssessment: true });
 }
 
@@ -2300,7 +2301,9 @@ function recoveryProbeHistory(store, skillId, state, now = new Date()) {
   const { evidence = [], attempts = [] } = state ?? {};
   const reviewedIds = new Set(store.reviewedExerciseIds(skillId));
   for (const item of [...evidence, ...attempts]) {
-    if (item.status === 'correct' || item.status === 'incorrect' || item.status === 'review') reviewedIds.add(item.exerciseId);
+    if (item.status === 'correct' || item.status === 'incorrect' || skillId !== 'speaking' && item.status === 'review') {
+      reviewedIds.add(item.exerciseId);
+    }
   }
   if (state?.step === 'question') reviewedIds.add(state.exerciseId);
   const activeTopicId = ['question', 'feedback'].includes(state?.step) ? state.targetTopicId : undefined;
@@ -2449,7 +2452,8 @@ async function localRecovery(request) {
             boundary = { availableAt: release };
             return null;
           }
-          const result = applyRecoveryAction(bank, saved, { ...input, exerciseId }, recordedAt, previousLevel, confirmed?.correct, reveals);
+          const verdict = confirmed?.reviewOnly ? 'review' : confirmed?.correct;
+          const result = applyRecoveryAction(bank, saved, { ...input, exerciseId }, recordedAt, previousLevel, verdict, reveals);
           if (action === 'answer' && saved?.step === 'question' && saved.practice === false &&
               ['correct', 'incorrect'].includes(result?.state.feedback?.status)) {
             progress.particlePractice.recordFact('recovery', requestId, exercise, answer, recordedAt);
@@ -2549,12 +2553,14 @@ async function localRecovery(request) {
   };
 }
 
-function practiceFeedback(block, attempt) {
+function practiceFeedback(block, attempt, previousCorrect) {
   if (!attempt) return null;
   const { status, createdAt } = attempt;
   const { explanation, answers, audio } = block.exercise;
   return { status, createdAt, source: block.source,
-    ...(status !== 'review' ? { explanation, expected: answers[0] } : {}),
+    ...(status === 'review' ? block.exercise.spoken && { explanation: 'Реплика сохранена для сверки.',
+      ...(previousCorrect && { previousCorrect: true }) } :
+      { explanation, expected: answers[0] }),
     ...(audio ? { transcript: audio.transcript } : {}) };
 }
 
@@ -2624,7 +2630,8 @@ async function localRecoveryPractice(request) {
         }));
         if (!confirmed) throw new RequestError(409, 'Распознайте запись ещё раз.');
         receipt = store.record({
-          ...attempt, status: confirmed.correct ? 'correct' : 'incorrect', speechDurationMs: confirmed.speechDurationMs,
+          ...attempt, status: confirmed.reviewOnly ? 'review' : confirmed.correct ? 'correct' : 'incorrect',
+          voiceReview: confirmed.reviewOnly, speechDurationMs: confirmed.speechDurationMs,
         });
       }
       if (receipt) speakingReviews.consume(input.ticket);
@@ -2647,8 +2654,12 @@ function recoveryPracticeSnapshot(block, variant, profileId, context, receipt) {
   const lastAttempt = item => store.latest(item.id, item.version);
   // A retry acknowledges the original command, but the block reflects the current profile.
   const latest = lastAttempt(block);
+  const voiceReview = block.exercise.spoken && latest?.status === 'review';
+  let resultForRecheck = variant ? lastAttempt(base) : latest;
+  if (voiceReview) resultForRecheck = store.latest(block.id, block.version, { includeVoiceReview: false });
+  const previousCorrect = voiceReview && resultForRecheck?.status === 'correct';
   let recheck;
-  if ((variant ? lastAttempt(base) : latest)?.status === 'correct') {
+  if (resultForRecheck?.status === 'correct') {
     const diagnostics = progress.recoveryProgress;
     const topic = recoveryBank.topics.get(block.topicId);
     const history = recoveryProbeHistory(diagnostics, block.skillId, diagnostics.getLatest(block.skillId)?.state);
@@ -2687,7 +2698,7 @@ function recoveryPracticeSnapshot(block, variant, profileId, context, receipt) {
   return {
     profileId, attemptContext: context, attemptRevision: store.revision(block.id, block.version),
     block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
-    feedback: practiceFeedback(block, latest),
+    feedback: practiceFeedback(block, latest, previousCorrect),
     ...(receipt?.sensei && { sensei: receipt.sensei }),
     reviews: store.reviews(block.id, block.version),
     ...(deck ? { variants: {
@@ -2809,7 +2820,7 @@ function localN5Workload(request) {
     ...buildLevelWorkload({
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
       getEvidence, now, probeEligibility: recoveryProbeEligibility,
-      getPractice: block => practice.latest(block.id, block.version),
+      getPractice: block => practice.latest(block.id, block.version, { includeVoiceReview: false }),
       voiceAvailable: voiceAvailability.transcription,
       dueCards: progress.listCards().summary.due,
       pace: pace.periods[30],
