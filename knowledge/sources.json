@@ -99759,7 +99759,7 @@
         {
           "version": "recovery-minna-14-late-speaking-v1",
           "locator": "knowledge/recovery-minna-14-late-speaking.json",
-          "sha256": "0bdaffa4f314604caeea8921bdb89045b0160776cf73fec2684947b17964e360",
+          "sha256": "5b51efe4f4eca26bc288547fa8aa4afaab5fbd030549b1e5400f21236e601121",
           "rights": {
             "status": "approved",
             "evidence": "Авторские ситуации и варианты ответа NihongoAI. Материалы учебника не воспроизводятся.",
@@ -99807,7 +99807,7 @@
                     "kind": "json-pointer",
                     "pointer": "/questions/3"
                   },
-                  "sha256": "3b3a0649500b94dfc54c0cbd746af194b904d0dac26962fb83110312bbac45ec"
+                  "sha256": "94721fc4767fe07c2787754c26a6c23f7e4b7dfb5d96c66f1b16bc1abfd3e42d"
                 }
               ]
             }
