@@ -26,7 +26,7 @@ const courses = [
     clock: /(?:時|じ).*に.+(?:ます|ました)$/u, hours: /から.+までです$/u, tense: /(?:ます|ません|ました|ませんでした)$/u,
   } },
   { lesson: 5, prefix: 'travel', recovery: 'journey', forms: {
-    destination: /へ(?:行き|いき|帰り|かえり|来|き)(?:ます|ました)$/u,
+    destination: /[へに](?:行き|いき|帰り|かえり|来|き)(?:ます|ました)$/u,
     transport: /で(?:行き|いき|帰り|かえり|来|き)(?:ます|ました)$/u,
     companion: /と(?:行き|いき|帰り|かえり|来|き)(?:ます|ました)$/u,
   } },
@@ -135,7 +135,7 @@ const courses = [
     manner: /[てで].+(?:ます|ました)$/u,
   } },
   { lesson: 35, prefix: 'provisos', forms: {
-    condition: /(?:ば|なら).+/u, question: /ば(?:いい|よい)ですか$/u, advice: /なら.+がいいですよ$/u,
+    condition: /(?:ば|なら).+/u, question: /ば(?:いい|よい)ですか$/u, advice: /なら.+がいいですよ?$/u,
   } },
   { lesson: 36, prefix: 'efforts', forms: {
     purpose: /ように.+ます$/u, change: /ようになりました$/u, effort: /ように(?:しています|してください)$/u,
@@ -274,6 +274,21 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
       assert.equal(transcript(item), '', item.id);
       if (prefix === 'timing' && item.focus === 'result') {
         assert.ok(item.answers.some(answer => /(?:[るうくぐすつぬぶむ]|ない)と[、,].+/u.test(answer)), item.id);
+      }
+      if (prefix === 'provisos' && item.focus === 'advice') {
+        const advice = item.answers[0].replace(/よ$/u, '');
+        assert.equal(grade(item, advice), true, item.id);
+        assert.equal(grade(item, advice + 'よ'), true, item.id);
+        assert.equal(grade(item, advice.replace('なら', 'だけ')), false, item.id);
+      }
+      if (prefix === 'travel' && item.focus === 'destination') {
+        const endings = particle => new RegExp(particle + '(?:行き|いき|帰り|かえり|来|き)(?:ます|ました)$', 'u');
+        for (const particle of ['へ', 'に']) {
+          const answer = item.answers.find(text => endings(particle).test(key(text)));
+          assert.ok(answer, item.id + ' ' + particle);
+          const wrong = key(answer).replace(endings(particle), match => 'で' + match.slice(1));
+          assert.equal(grade(item, wrong), false, item.id);
+        }
       }
       for (const answer of item.answers) {
         assert.match(key(answer), forms[item.focus], item.id);

@@ -23495,7 +23495,7 @@
         {
           "version": "sequence-assessment-v1",
           "locator": "knowledge/sequence-assessment.json",
-          "sha256": "43ff7e325e96ae57f48b45f2d6411348b59ae0f7a5e39302624f42f7c570ebdb",
+          "sha256": "26452a1640bfad4bdfea6ddfb962b2ca29c1ab715d13ba005608f7b1298bafda",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -23516,7 +23516,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "b364e7e74d95131ccbdc9cf677e554a6ccb04d17f5f31254fc6e91d97ded79a3"
+                  "sha256": "abd4164103bb57f54e2bf3ea8a124a34fc4f64ca075837ae29020c7836a8d5e8"
                 },
                 {
                   "id": "sequence-final-02",
@@ -23678,7 +23678,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "b714828c52ee1f586021679e27ea65324731f199b8a4e848e5fc14855a2d127f"
+                  "sha256": "5f7f055da5e566065a58e4c9ea687eca9e1c275a6b68a718ed921d2821d10994"
                 },
                 {
                   "id": "sequence-delayed-02",
@@ -23687,7 +23687,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "cf0f11227333c674b4eca362d4b02d5a0db7dce716317c5c436cf22cf08db63c"
+                  "sha256": "046bab885b4104bfac45770de6ae947dee5e4ac6aa5dc3e82f4fc190f1465819"
                 },
                 {
                   "id": "sequence-delayed-03",
@@ -27855,7 +27855,7 @@
         {
           "version": "abilities-assessment-v1",
           "locator": "knowledge/abilities-assessment.json",
-          "sha256": "71b6ebb7bb4c9a2aa48d2fd8db109c7c75fd0c9622d81b09913cdf87fd3dc622",
+          "sha256": "d14d0261e337dabd3a339918fdbe870c907324cdc3ba384e6d1cb65c834558a2",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -27876,7 +27876,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "335d2b449fb5c498e039d9dfe855f4193ba049c5183671106f3aa0a8224f64b1"
+                  "sha256": "e932818f455a5be20c02770302a9af3af97dc1ecfc6cce6ab8dafce2b77300fe"
                 },
                 {
                   "id": "abilities-final-02",
@@ -27885,7 +27885,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "ef639fdefdc5b1039b888cb48af4e44a060b72e8bb0d0f0213c1d5d9bee91630"
+                  "sha256": "b8a1a1c470625568ef2d022e74fbf8e75b631fb4088dccc26e16452405ad7243"
                 },
                 {
                   "id": "abilities-final-03",
@@ -27894,7 +27894,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "0b69e9a9d55fcdf3ac56ae7734eae12b04f74be5a79188b170bf18e5d357718e"
+                  "sha256": "78188d177482fe096fcd3f11ab5d3117aeea8e2346e06ffe2d0093103ddc3029"
                 },
                 {
                   "id": "abilities-final-04",
@@ -27903,7 +27903,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "3c3a4f6d54d0df7ae54fd9b23b2c34b9f24558f5867eb7b1311c864deb6d4521"
+                  "sha256": "d009678e87d2ab41f8fd3611f6872ab77dd2d52ecb7019b69e426670910fa4c0"
                 },
                 {
                   "id": "abilities-final-05",
@@ -27912,7 +27912,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "c4d94f783eecfce42314903779b667b46689abdad456a21b67c6cd08ed41780b"
+                  "sha256": "1e6b5425b900c34d389c404e34fdf66946d7c8367a1e9f568c3b074e17ee78ad"
                 },
                 {
                   "id": "abilities-final-06",
@@ -27921,7 +27921,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "9dd98bbe4ceec8171784d21e116e4169ba9e89acf4bcaf70d014a2c571e83881"
+                  "sha256": "02313c11e225cb1e7e805852dcc85c1038e2f2debc7a4201280cc3d6d6ae5b6c"
                 },
                 {
                   "id": "abilities-final-07",
@@ -28038,7 +28038,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "61cca8aa313a9fbc249c576491ab070b48f50af3fe2b0028da803f1e7d20669e"
+                  "sha256": "3df94d5bba33508b4a8da7bb53f2f542f6a0e22513d346c4862b372abc69ddcb"
                 },
                 {
                   "id": "abilities-delayed-02",
@@ -28047,7 +28047,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "58ffd8cd8fb84962754345698e60bdde0ab0992e5e97d76288b56a0bc5a04cbe"
+                  "sha256": "02d4d608246c35043aee31e4a17c82e999f8dcfe153d3f4da7a4b7fe79e4bf54"
                 },
                 {
                   "id": "abilities-delayed-03",
@@ -28056,7 +28056,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "94e628d27c53271c34521d2836f8474555740347506d64987d38732e19d47c8a"
+                  "sha256": "26a8e4a15eda5003886385d10f2507a3d4f1f587608f436f142fd773146ac284"
                 },
                 {
                   "id": "abilities-delayed-04",
@@ -28065,7 +28065,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "ebe0d3902f976b8e976f6c530a32389c4532456172fd87a82e1cabb124959597"
+                  "sha256": "2d5d4a2415622da419b88bd56ddc62baef408ec952daf144dbe258e9b10bd9a4"
                 },
                 {
                   "id": "abilities-delayed-05",
@@ -28074,7 +28074,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "d8a0605ab7a3d2f014632c2b9ebfbfec1a424369e6b75314472bd56488977014"
+                  "sha256": "bf014f0cd34ee007283039c70f2b25bfa7f141d41d13339f756437c02d3a23f5"
                 },
                 {
                   "id": "abilities-delayed-06",
@@ -28083,7 +28083,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "0c05f05346be5edb8f6132304dba8c8920d09b4c224523d792bbc91f5b50b71a"
+                  "sha256": "a3059024840f252f21169ed1289da9ca6cc6584186cf61b4b047aa14505a0b82"
                 },
                 {
                   "id": "abilities-delayed-07",
@@ -30193,7 +30193,7 @@
         {
           "version": "plain-assessment-v1",
           "locator": "knowledge/plain-assessment.json",
-          "sha256": "fc6a6c4d06e56af956ad7aac353438bba16a527fb590eae235e77006ad401ca2",
+          "sha256": "010aab86fb0e10c8ccc86462f3d5b568223a5c82051edc9cc15041fc9bc0fd02",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -30214,7 +30214,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "7ecab30efc56e56793d08534f77a869cbfe4a6c075f120ca38183a5e940ff6b4"
+                  "sha256": "11b1bebb48068a2cb198ca27fd72c5606fc61ffd4a097338699bd37a51f851c6"
                 },
                 {
                   "id": "plain-final-02",
@@ -30223,7 +30223,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "b64f5f0b5801d681745741d42c888fad1f325a00450f05168af3218cca99e3b5"
+                  "sha256": "e787f65c3ccfc95590dcf8717210fda56800097a6aa6cfc792c52713f953bef3"
                 },
                 {
                   "id": "plain-final-03",
@@ -30232,7 +30232,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "b54ebff2378d3834dad2df75e48db507c757e531243f4e8b1938d2334208894f"
+                  "sha256": "44467f4302b9f38870f7afb637c15123c10febc9f2aa02210ffad38aaea69301"
                 },
                 {
                   "id": "plain-final-04",
@@ -30241,7 +30241,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "e2c414748b68d35693c2867ce29a5e5dc9b77804aba79659994b6e9195e21811"
+                  "sha256": "12ba98dbc80f6b703b323328d496de5b573dfc80be878c0fc51f563c86edf7a4"
                 },
                 {
                   "id": "plain-final-05",
@@ -30250,7 +30250,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "7f7a2e718edcc51a9eef5aecb3e72361cd8bedfd9ed8e51b138f84897827c79c"
+                  "sha256": "516a4258745e9f90693cc53bdc1fc0c01948848b397a9a943c7f11f41a9ba0b3"
                 },
                 {
                   "id": "plain-final-06",
@@ -30259,7 +30259,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "9e348f1b27d6ca67dcb9270a9afd936c74b58b90815bff16ece585b5610822a1"
+                  "sha256": "d6ac14224f4f8e0ca5368209406b294d663e0ef15ddb587cd52b2c4ea5f8dcf1"
                 },
                 {
                   "id": "plain-final-07",
@@ -30376,7 +30376,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "3ff5a6fd868d047dc1318c43d01f4c72e5e0c424b25f8d4966b0c43e029b5d43"
+                  "sha256": "c8f1feb947c26cf26b1f87945dd405977b7280accf3b61b4396732cb450b0614"
                 },
                 {
                   "id": "plain-delayed-02",
@@ -30385,7 +30385,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "4a239155626ef5a941e7c12144d1b630fec09f038ec87a96a5843646636abd1e"
+                  "sha256": "66161442b368330fcbea95c760ef5efbde250437245263388b486df79faa6277"
                 },
                 {
                   "id": "plain-delayed-03",
@@ -30394,7 +30394,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "3048cd22f5a11e27b4c3c6090779c2d1f084c6acd78b9632d481c77ed891ddbd"
+                  "sha256": "d6c9668d2bd51ec37828e9d76e6a5462ec200ec8c70bf95415866ae6a5e2668f"
                 },
                 {
                   "id": "plain-delayed-04",
@@ -30403,7 +30403,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "5e2b62a005d9d8c5f2d3667c045ff79fb6717d76a5f05b2fd42120ce38d94cbf"
+                  "sha256": "fda3001c388dd6edb6677dc98af1cc9dfa24b3573bc8e85640bb9115fd207d3c"
                 },
                 {
                   "id": "plain-delayed-05",
@@ -30412,7 +30412,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "8995f96cc49ccfae47a03a1119f6041f2d4b4938a8ff8322a866b9dcd1709ab2"
+                  "sha256": "e1809f8b8c2cfedf2ea7766dc34f2c635103443a7719ba835d50101b2e05dbc0"
                 },
                 {
                   "id": "plain-delayed-06",
@@ -30421,7 +30421,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "ed7f7e3f18b41ffd02a00a67461fdc1a087b88d4c6fa1f59bf70ddb476d78e51"
+                  "sha256": "7ac391d933d2b6180d29656f3f47eef4fc2bef8ae3d0002a70308c54a73e3fa7"
                 },
                 {
                   "id": "plain-delayed-07",
@@ -31476,7 +31476,7 @@
         {
           "version": "identity-assessment-v1",
           "locator": "knowledge/identity-assessment.json",
-          "sha256": "3b2657d9430c3aca08f49f03a145b2fabbe3ec0d48dd7bc10db2fd22a667b421",
+          "sha256": "dc897399ef0cedbed5efd363548a1c3cf1bf876b535fd01199281d0077ada1d9",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -31506,7 +31506,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "e738710d6e03eec3009572f45c0cdc27507dc9810353464f319ea31da1a8ec2b"
+                  "sha256": "947c8c5f1e936c707e1f8f5701e77c914b8bcc3c036341bb3e0210baf3a2de6e"
                 },
                 {
                   "id": "identity-final-03",
@@ -31515,7 +31515,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "310485e818bb1cfe885b67343cab5ed103084388cf132e8110c202ab2db251f9"
+                  "sha256": "5c27cebd5d138f04782e9939c4141a22031932983c3e022719454d0f1e2f28b1"
                 },
                 {
                   "id": "identity-final-04",
@@ -31524,7 +31524,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "c985ea0901d07945b32911283f1a7031fa19014b0df13f618f3c1fdacff050dc"
+                  "sha256": "866bd146ec0ac5a976e65fb7409af4f7728baee12293df3e76b61a0de8dd27e8"
                 },
                 {
                   "id": "identity-final-05",
@@ -31668,7 +31668,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "ce9cfd181a2c56376a8e02ba6f24a12e27ad792f1ae7a7fdf14f3979feaee01c"
+                  "sha256": "1303fedc41b9dc6f648036ac87a68c5c4e67a67c0f324d618a965fedb4479f5a"
                 },
                 {
                   "id": "identity-delayed-03",
@@ -31677,7 +31677,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "eca0fb58d7c222074241e807600fc8d0b4e63c5730361757c129010364f46daa"
+                  "sha256": "08cff4106aef77e8a0b22dd43e24040387f913e878134f9da2b9e2f965d8cea1"
                 },
                 {
                   "id": "identity-delayed-04",
@@ -31686,7 +31686,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "37073feb9fbe004564b6f49352384648400e6cb05669ddb8c430171388ec58f1"
+                  "sha256": "276a6d7dc1b4c4e44365c40e341d295d02938d8a83595a655db79b67041a4240"
                 },
                 {
                   "id": "identity-delayed-05",
@@ -32721,7 +32721,7 @@
         {
           "version": "objects-assessment-v1",
           "locator": "knowledge/objects-assessment.json",
-          "sha256": "662b2c01a1afaceb318cde0162a8f2f844959a953c3d14ed94da67921090dba6",
+          "sha256": "84854e2f418e816b4e7c5da1c2bdc046a9886f7f2d3b23cba573e63afec02d81",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -32751,7 +32751,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "bf8cb64aecef7eca1f87f5a0bace74a9bcc9f2b4b6ebf38962dda247bee5653b"
+                  "sha256": "66e64a30ed74c614a36cf1c8c881e0112db1f85125eeddcd9a8620c0811299e0"
                 },
                 {
                   "id": "objects-final-03",
@@ -32940,7 +32940,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "fe770fbbd3ef94714259c773d70776b6155273435e512ab292a249924fca37f9"
+                  "sha256": "794cc80ecbbf900f56d2b663478f7b33dfdca56e16e64b2d3c2e9375d156164b"
                 },
                 {
                   "id": "objects-delayed-06",
@@ -33966,7 +33966,7 @@
         {
           "version": "places-assessment-v1",
           "locator": "knowledge/places-assessment.json",
-          "sha256": "bee4a155781dd88a32ccc84816ee4095e077c30ee584b31bedf804e6c6e90996",
+          "sha256": "01a1db74a58c63f6b41073fa2cc0e108412cb9fdcec19d3757acdd84cf333a0c",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -33987,7 +33987,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "00bcc134c3660acd2bbac35fece0f676066bc6574d314716a1994a37707a801d"
+                  "sha256": "e36189b1778237153b1c3435c8a114a8a9d4d8bc59ca4b0d07a8fe6df956d0cf"
                 },
                 {
                   "id": "places-final-02",
@@ -33996,7 +33996,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "301cfcb2737d48dfb38073f0cd05accd9de5264d93b07892a13105b31804f59a"
+                  "sha256": "0619d06842743616b20dd095e97e5fbbe7802e443de563e58fbb052783a666e3"
                 },
                 {
                   "id": "places-final-03",
@@ -34005,7 +34005,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "c41c861dc09ec01992e9963ce192e424eb8824bde7e2f45f690db6158416b85e"
+                  "sha256": "ec7f713faff6b479fd4573390c31481ceba7f25a2d2c21fab6b77a5f465382fd"
                 },
                 {
                   "id": "places-final-04",
@@ -34023,7 +34023,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "70499200dc6b44d38334f184c6f628928f861b9b5c9b6260be9d7ebc7f1122d6"
+                  "sha256": "6ae992abe064d1390be9362bec5e58718a7e7797c0eb790cb815a95fd90c3685"
                 },
                 {
                   "id": "places-final-06",
@@ -34158,7 +34158,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "46e8b6597f69e4c1c70b836c6d81294ec7a43c7220373d94a02cba4a152a19e7"
+                  "sha256": "1cf7b0b170b0bdd399cd17fdbfef5298fc9cf24aa9c56d7334463b39998af437"
                 },
                 {
                   "id": "places-delayed-03",
@@ -34185,7 +34185,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "1ded9c0a35fceebb458b3deebd0b92eb6180f50259c447d2193557d16779211d"
+                  "sha256": "be3da1ecccc6861fd9829732eafa4a3ab626aebfa907086b09e6128c03261df4"
                 },
                 {
                   "id": "places-delayed-06",
@@ -34194,7 +34194,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "3281802729f40b7478c0d2497f9ba113c28a5c9764b41d1c7af91b7b0ac1509f"
+                  "sha256": "e3a44cd33e98b6b1078f9aa7d74cc7e1c649c80dc87ebc1e61c408c56d7864c6"
                 },
                 {
                   "id": "places-delayed-07",
@@ -35211,7 +35211,7 @@
         {
           "version": "routine-assessment-v1",
           "locator": "knowledge/routine-assessment.json",
-          "sha256": "fd835223e86e214f068c4aa2a723db54e0509a0fc2d48ca2a13dac21a1588d64",
+          "sha256": "76de9419dccad734ef5d0366d5daa3141cd2ff34ab49387b87f50d82b78597a6",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -35232,7 +35232,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "3694c012e5129f0ca1f91dcdc710fe27f02e70f80f8c2ba0f349cac246e47f42"
+                  "sha256": "de67d1da91757e09d3e96d3d984862f068aac95e4222ca628cf501cef2a9bbc0"
                 },
                 {
                   "id": "routine-final-02",
@@ -35241,7 +35241,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "383b3d2b750bda9ae272a7709666acb2f5a85780c09036fd476ed3751e11f0c4"
+                  "sha256": "3fe4f9870cb5839813f9d67d6b36281bf969651e6049bb9e288747be46540b86"
                 },
                 {
                   "id": "routine-final-03",
@@ -35250,7 +35250,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "bf2041705a34f5a4845c6b1f0afe377a32231f2fead46065cb51cb6604683508"
+                  "sha256": "1d22bf6fbed3762b78d3941e9ae6b0649a7c17c06b1b5b182f58b30dad684c48"
                 },
                 {
                   "id": "routine-final-04",
@@ -35259,7 +35259,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "465d3d4dcfad64bed5f5c781d72dfe52e6aceeeb391a196f468e0fa1371cdca0"
+                  "sha256": "c170356d06db9b1b1758bc557f845e947afe32753f6522d142fc9e0ea09cc1bd"
                 },
                 {
                   "id": "routine-final-05",
@@ -35268,7 +35268,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "91e1eb44eba869a2ab2aaa451c9957f01d4b878620a4df7fb11b22b3d9b932c0"
+                  "sha256": "ea111f4a9cf5858a98ac459c6d2288de8984576b0066616540f0c367de741aa1"
                 },
                 {
                   "id": "routine-final-06",
@@ -35277,7 +35277,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "4a664b42261104c67f5abc88a4f991b8c68284bdef98706f1fc4b20a91b3b4cb"
+                  "sha256": "fee829a1d5bccd4d790c77b206437767f113d63b4171af5d96bb37f41674b1f1"
                 },
                 {
                   "id": "routine-final-07",
@@ -35394,7 +35394,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "8f288ea868e0ccf1daf3262f9fd2668f80d17d1965890610f011e7c173fcfcf1"
+                  "sha256": "6e334b5ad6a54256a9644b0a1dcf579490b60d6a29b5d64cead25bc3f7c24ef9"
                 },
                 {
                   "id": "routine-delayed-02",
@@ -35403,7 +35403,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "03fa77ba58d9d20f45b445b22941e44eccbe50655bc5bfc8402e32b1f78dfa71"
+                  "sha256": "1d5175362c24d37b4a205bc9d7bd651b71e4c08f5d6a3bb205b57c0e74fbd81b"
                 },
                 {
                   "id": "routine-delayed-03",
@@ -35412,7 +35412,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "85b1ae7908b38219f86d9f8f60ecbb7b184896490c92b22e2f815ac6ba36d3bd"
+                  "sha256": "129ad1677c0f452e9719b6582a81d75d8ddd0bf14121d637f1d95939b501d819"
                 },
                 {
                   "id": "routine-delayed-04",
@@ -35421,7 +35421,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "ff943dd9c03e37d5f5150c65a1f6c01d311c0a2b8ede404f262101f94e35ff87"
+                  "sha256": "4ba52701b6b0272f3c35d44a1d4afff477885fd8ae7faee01d3cfee6b38aebcd"
                 },
                 {
                   "id": "routine-delayed-05",
@@ -35430,7 +35430,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "bbdf8b08b6c8de4559fe5c068e1e07c1e524548aaaba725071ef2e27327ae670"
+                  "sha256": "f3059f44cf22736c3f95bcbae74fa6282ec5a344ee23fb6285aff27a17b19055"
                 },
                 {
                   "id": "routine-delayed-06",
@@ -35439,7 +35439,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "5a88c14c10bc279d13e86e38bbc4e7aff56629338b772bfbffb9123a024f93e7"
+                  "sha256": "341daea7f8cb8aab6e10b5445875deba285c191c49e79925d3004f62c7360385"
                 },
                 {
                   "id": "routine-delayed-07",
@@ -36456,7 +36456,7 @@
         {
           "version": "travel-assessment-v1",
           "locator": "knowledge/travel-assessment.json",
-          "sha256": "690068c7420848e72667dd030d8442777748ef8efb2a26bc302d1127817eecae",
+          "sha256": "f3046a5d347d7bb1dfd6b6f420737b8b244efc3eb8ee2fe5bbe1e63280b729a3",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -36477,7 +36477,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "601e28701662dbf2be07c2e6c756e6bf1b4a64a4c9bedf321a79acdd1f502474"
+                  "sha256": "0c066b9730f2df0cad3fe02615e51f0147a652cd838f5b86ee676fc72bf0bef0"
                 },
                 {
                   "id": "travel-final-02",
@@ -36504,7 +36504,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "bbc39debeb358f0d70e35164459967cbb8b9ae9a9a923a4871205d36af0bb63f"
+                  "sha256": "ec45bb1dd11f6d8ee910141f36cabff79b6f4d6585b9094b2a77eec3ac7b2645"
                 },
                 {
                   "id": "travel-final-05",
@@ -36639,7 +36639,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "ab238e51828d4942b32a0301d62a17e25075cbd12658d547f752c3d27242668d"
+                  "sha256": "92eec6635160b301a918c816633bc2ca99410eb1a246b864f8850407c1d72ef2"
                 },
                 {
                   "id": "travel-delayed-02",
@@ -36666,7 +36666,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "bd1f4454af6f61971eb17907d2193bda573949fedaac939c9322f330a4758927"
+                  "sha256": "901504bd42dbbf24de017da51e25a14d4091e05cc64a1c383fd34a9744a2f59e"
                 },
                 {
                   "id": "travel-delayed-05",
@@ -37701,7 +37701,7 @@
         {
           "version": "invitations-assessment-v1",
           "locator": "knowledge/invitations-assessment.json",
-          "sha256": "b760bbdea57509f3bde0fe2004863b0e8ac316f5f26b5d7cad424cf462cf3f8e",
+          "sha256": "ecd61a914946a2ef79ddeb93620ef430fb18af30e18ee7157fd1da96795e3288",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -37884,7 +37884,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "e1b0f6840f592f0ecde5c06b66c34cb7d13f6b97b62ae5ffccdee147f6ac6126"
+                  "sha256": "cfe005a12a9cb765a38357c2ff84b0cd5b248644774096b0cdbc8b5f604b40d5"
                 },
                 {
                   "id": "invitations-delayed-02",
@@ -38946,7 +38946,7 @@
         {
           "version": "giving-assessment-v1",
           "locator": "knowledge/giving-assessment.json",
-          "sha256": "e5f52a72f1ec23af1019bd1e71e13fbb0e312189d1c2f0afb3794d46a0e5b38b",
+          "sha256": "ecee489fae3a8dd6f1631b4f5748a95e913aa185527fd12da7b5f8ec58ffda8b",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -38967,7 +38967,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "263c6438f2b47ce8a54bc1f21502f227ab4689b249d8b62141109355d6d07b50"
+                  "sha256": "7b693cafc7384c92ea2fc8418b536d4a15d1d0617e62a820e0395c7b5b5077e1"
                 },
                 {
                   "id": "giving-final-02",
@@ -39129,7 +39129,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "f224f040b1785a748cfcb4cdfe69fe86d4aa02fd065aec6568c07bdf2161fa92"
+                  "sha256": "110f61ff9f5671e40b6fe46ccd8da971d178ad7a9299a44f9ca679efa61564eb"
                 },
                 {
                   "id": "giving-delayed-02",
@@ -39138,7 +39138,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "05a09c59ccae631221ef37be63baaddd51444322ad03a3948d376c19fbb9adbd"
+                  "sha256": "0aad0f947b1ac1a30a86c41f02d145cd317fcec0b14559750e7bb79bf2c2bf48"
                 },
                 {
                   "id": "giving-delayed-03",
@@ -40191,7 +40191,7 @@
         {
           "version": "adjectives-assessment-v1",
           "locator": "knowledge/adjectives-assessment.json",
-          "sha256": "422ad6b0879aa96758a8ab6b4bea8c0232dfac0d66d3d9cd06cfd0ffa23b95e7",
+          "sha256": "661da7ae0fefa371ecd62bd91c9bed1bfe7d0fd5ff87f07b6a74a7ca2ffe0bbb",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -40212,7 +40212,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "7387fc97b95f84558358e34f80e8aed0df869ab3b891414ee31530dd085fdfd5"
+                  "sha256": "483c53ccc1eec89abd8366be1f088059b166ed0900b7eba44963eae936c79fca"
                 },
                 {
                   "id": "adjectives-final-02",
@@ -40230,7 +40230,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "c3469aa0cb454257bb539bdf33e845e789eadb29cda07691841868e88d35baad"
+                  "sha256": "c4bef5b2f294e34878e5ba10d5aa72989a0955e84f5b56cdc5948412de5cd649"
                 },
                 {
                   "id": "adjectives-final-04",
@@ -40257,7 +40257,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "e35d6431d30fd57e6d27dce4137687eae7910775544b86d7f6c7ab983b645811"
+                  "sha256": "c0ae326b0cdfd142c0b56616459330e6c0153930c71d876a04b8189109ce7dd4"
                 },
                 {
                   "id": "adjectives-final-07",
@@ -40374,7 +40374,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "7eb87f19c3af95262b1a5e1e643f7c291884a3fa9426615daa4b297234f8942d"
+                  "sha256": "8ca0404b5edc2a896591417aca62206c5a387921b91b17b58f6ce24455a1ce36"
                 },
                 {
                   "id": "adjectives-delayed-02",
@@ -40392,7 +40392,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "1ff823ee47caa4a6ebff03d0a4af81407eb2ab5ef372a244ad579465a6cc6e20"
+                  "sha256": "7d437f9d6ee00ef74039240d0373fc762fc3c94c1897b5343ae6bd49ec0cad27"
                 },
                 {
                   "id": "adjectives-delayed-04",
@@ -40419,7 +40419,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "c560fdb5f8a314c901c668552d922258406b366a6a1160942b7c03e216b27cab"
+                  "sha256": "3236b60cefe49919ed545a8effb13950aaed476b8dc53398647619632ca154f5"
                 },
                 {
                   "id": "adjectives-delayed-07",
@@ -41436,7 +41436,7 @@
         {
           "version": "preferences-assessment-v1",
           "locator": "knowledge/preferences-assessment.json",
-          "sha256": "7e09ce3eccb9c60fbb081adea4f1029ea14dcdf6a992168a87b3028edf77fe7e",
+          "sha256": "8a42d6e4d0f8d849757ddde6cfb3d93abc0a8ff40c8b0cf4843fd8352fca9d02",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -41457,7 +41457,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "f87bcee47e231e4e0cca4f256ff088a1a5995f73d3029c5866b059b57dcf2778"
+                  "sha256": "0cbb9e0197928c8af78591710075a5d39f4da295a528af69e52a0021d621892e"
                 },
                 {
                   "id": "preferences-final-02",
@@ -41466,7 +41466,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "296989ae6b274a378f5d07cb68f5ca3585d3b161d965a663bbd3fa1318976e73"
+                  "sha256": "14a5254821f6a6a57756867b558870a94c9bbf9307cdf287676069a0fc872250"
                 },
                 {
                   "id": "preferences-final-03",
@@ -41475,7 +41475,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "6588fe89c2e3d1194fe2ec5ca27bb22a004e58485cdcd2c55a88c1aeea7c0d86"
+                  "sha256": "fc44d6d566ea8c3338afd0a98963d3f2c3c335ba940e7230acb8a118887410ef"
                 },
                 {
                   "id": "preferences-final-04",
@@ -41484,7 +41484,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "7c9edee3dc3cec3819873e963e8cbbc86177fa427c9734f0ab4d141ca89d4f3c"
+                  "sha256": "d797f31dd09e14907d03860530dbbaeca2d858c2f80f0ab9139a04a21c899e25"
                 },
                 {
                   "id": "preferences-final-05",
@@ -41493,7 +41493,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "1ee0ce2a7e57dbe03ee0bf2bd80340fc255309c7bac21a6f978ab42a0a5ca94a"
+                  "sha256": "1016c14b2d098d0f47e18cd27f2c11c49d689602ee5a99401c277c857c3eff95"
                 },
                 {
                   "id": "preferences-final-06",
@@ -41502,7 +41502,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "fdb8fe18fc86dfe040b012a8ec63912c0e10f9f7d0f4e0aaa2c0e4008a15e5ec"
+                  "sha256": "045292d30737587ee19b07eac1ad1be6f7791741ab0c9263c71c3fbceed4c004"
                 },
                 {
                   "id": "preferences-final-07",
@@ -41619,7 +41619,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "d5868a03e675b239420bf1095c5471d210a01b18165c931c87ae12ca5430cb3d"
+                  "sha256": "dd0da9c7db69a60abd188fdc86a1eaad96ce49b758d8be1bf48fbd48a8fe2b0b"
                 },
                 {
                   "id": "preferences-delayed-02",
@@ -41628,7 +41628,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "22d4eb4955d6d21a5a8ea4f7174eea35cbd6d4eaa885310ad5374e285b92c9db"
+                  "sha256": "118d20fded43198cec3e1228da648e55b03e396c1070a8cf47e0c99de980aa75"
                 },
                 {
                   "id": "preferences-delayed-03",
@@ -41637,7 +41637,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "a39b8b5c8aa86e347d507b22ea5ee9693efc9a1ccf4b426c98e9dd349ab150dd"
+                  "sha256": "fd7be76663c506fe49ffadb9e77cc862a32396b313d8ff4ceadd29e29bd99c4c"
                 },
                 {
                   "id": "preferences-delayed-04",
@@ -41646,7 +41646,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "6eb97efcfaae5fc6536fd735fe71529ba6576ce8b454e04f271d64954f9aea93"
+                  "sha256": "198c8cc29a0d0394fbec64bd6474039e7d64883b3ca4bf64baf62076f23a9d2a"
                 },
                 {
                   "id": "preferences-delayed-05",
@@ -41655,7 +41655,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "6e9483addf56e82f76136787e48bf648af57c5ace8f17bcadfc7c2ba0c305eb1"
+                  "sha256": "bc5b10ce83f0e7226b0ca1793be4d2c4dca2993d6a30cc30417c4c781ecb17dc"
                 },
                 {
                   "id": "preferences-delayed-06",
@@ -41664,7 +41664,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "052677fd1f4a4f861de14cf9d79608edbb81badfba04f536b6bc1fafeb02a89a"
+                  "sha256": "b2c3edf4365638f6bf241774aa47987aae48a00857ca3df512f175917f3c3def"
                 },
                 {
                   "id": "preferences-delayed-07",
@@ -42681,7 +42681,7 @@
         {
           "version": "presence-assessment-v1",
           "locator": "knowledge/presence-assessment.json",
-          "sha256": "4cc6c61dc50f754dd4013beef4b44a170e6d699b5bb9fed2efa01a95d14c49c7",
+          "sha256": "bbfd2a43debdd0518bb9de6e865f5f36963f5eba91b53244a21639ed48bfec48",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -42738,7 +42738,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "8669ebf63ac77ab8fc3b6397954202d384a7edee178c1068c8376a9dffc337a8"
+                  "sha256": "e79049a02e844f00c7e8a32b75f89158d5b3b1144464b703ac62c2337e34cf9a"
                 },
                 {
                   "id": "presence-final-06",
@@ -42891,7 +42891,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "981d3ceca74eecaa4ecdaec51bffe4f11a9704b2ef5af109bda3b4cc95a062f1"
+                  "sha256": "9fe827cc3f3da34c95e7b90ad31bc72bb1a9fe387543d79ca8437e01687d5300"
                 },
                 {
                   "id": "presence-delayed-05",
@@ -42900,7 +42900,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "eb0ac3a7f77262d7bc2b6c65bdf5263241243df46b79deca4da2277008d771be"
+                  "sha256": "d7f874846ef35eab94890d6aa80d60270fd27b7e86af783bc9d127669ea5d3ee"
                 },
                 {
                   "id": "presence-delayed-06",
@@ -43926,7 +43926,7 @@
         {
           "version": "quantity-assessment-v1",
           "locator": "knowledge/quantity-assessment.json",
-          "sha256": "5a9f17ca67fb4a106cdaba5d14a9f983619c99b319e2e7410fc55b783a9ddbfd",
+          "sha256": "c3ae370174132a61fc099e1f6dfae4257e8aa427df9170b2d1aa8935ced736dd",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -44118,7 +44118,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "901a1cca1e3f22813ebee4d87cde045b61985cad41f4a3f573354d4b6926c00d"
+                  "sha256": "098e62c8ec3ef4a7ff7b0c9cdbe91168d6de9c5fb829a3ea2ba71023b92ed537"
                 },
                 {
                   "id": "quantity-delayed-03",
@@ -45171,7 +45171,7 @@
         {
           "version": "comparison-assessment-v1",
           "locator": "knowledge/comparison-assessment.json",
-          "sha256": "12a4b9040f32c7f0819707cae677c27f3fe0f73b3512d54e2ae2980aa639f114",
+          "sha256": "ac961ab53337f7d7590418552babc55e546a4c42e00cc93a1c7b75f41a748342",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -45201,7 +45201,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "a6bdf9cb69c9a99c7a739f3ef3a879a767d04d7b26239b38802a13e607bf201b"
+                  "sha256": "14bb38eb1c34f99f81c067c08cf07fd1d6257ea18c69ff37b13c1020a0c6dd66"
                 },
                 {
                   "id": "comparison-final-03",
@@ -45210,7 +45210,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "1cac6eed27a5a7559a42cfca5f21f6cd8033320580ec61a09d73e1d45173e350"
+                  "sha256": "9896142fa0900924d85e7fc36d35ddda860f8af8a385ab9bd63ba6cce814e248"
                 },
                 {
                   "id": "comparison-final-04",
@@ -45219,7 +45219,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "b616a205f6076d1a36ae4ef84ab084dfb1fad7bd8a244764e7780867db845f44"
+                  "sha256": "27a091344369375426b5b5d8d58f38847e3fd68dbf1935ebc3731e3f94148565"
                 },
                 {
                   "id": "comparison-final-05",
@@ -45228,7 +45228,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "3903a034aa46db56e8a2546a4747e8d1e29f7ab21e7a7986f119cbbdd8ea9d78"
+                  "sha256": "00e414912a1fac442bfdd06393e7e4efafde7f2d3009b25cfa9cc8837aa112b6"
                 },
                 {
                   "id": "comparison-final-06",
@@ -45237,7 +45237,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "9f7a24ca633c3ba48c097e0f701dcd09ed57b8aa3ac37f9a5fc78e6d7792955c"
+                  "sha256": "071994186678493579a0e47ae0b01d9198ba89e58c3ed5f451bb5b7e954e4a0a"
                 },
                 {
                   "id": "comparison-final-07",
@@ -45363,7 +45363,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "e960b772b25b289c2449e84a657b03094a5d91179c6e479d38bfc242f5eaebee"
+                  "sha256": "e312a8f93e7bc94649beb30ead3c6806daec15a391d9cb61e00a0ecbb2482745"
                 },
                 {
                   "id": "comparison-delayed-03",
@@ -45372,7 +45372,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "86b68c7ddd0902e22682205dd5fdd1284f947739de521113bc238b5d32611351"
+                  "sha256": "a2cc30703601b27906621552764fc9cec6208e3883c9e0e25f36a92d8fc86788"
                 },
                 {
                   "id": "comparison-delayed-04",
@@ -45381,7 +45381,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "6598df6e96243b50091c9d6135681d36dfbebc64d1c39d79655ff8e28027dffb"
+                  "sha256": "01d52c53276e2077ab124f6455f95d15f5c144d818434da5ea2b870a9fbbb672"
                 },
                 {
                   "id": "comparison-delayed-05",
@@ -45390,7 +45390,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "119d36ec5a4d7fbb4ff6b2872b048d6d91502ca288961cd41997c05abb7446e9"
+                  "sha256": "b6baec99306f266205501900c5c73d66942643ed9e7f6079c9ef7132ffa27679"
                 },
                 {
                   "id": "comparison-delayed-06",
@@ -45399,7 +45399,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "1b9399ef9be5652dca4e3e8ca7b9653bddc452c9e5268d65ada4e41da3bc1977"
+                  "sha256": "e56e9ac683e2bdbcf7128a5e856dc1e706d904adb48060a2d5af4ab730f01b4a"
                 },
                 {
                   "id": "comparison-delayed-07",
@@ -48324,7 +48324,7 @@
         {
           "version": "opinions-assessment-v1",
           "locator": "knowledge/opinions-assessment.json",
-          "sha256": "b5aabfb7d8bf598c0fa05dfd358c7c635271583c08a21da555a5a376203e4701",
+          "sha256": "088b2128a9ac91ea0def861545dcd217edbff5b825b0275826a262ea042d1a0a",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -48345,7 +48345,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "1be82b1813732ab3e644e8c3fdf1675f4f7b1ad9619610562130eb01a06ca32f"
+                  "sha256": "c3c4ebed510df4d481763c6ee1a020f81985d3c8b6ba6edd4d60aeb8ac5cd207"
                 },
                 {
                   "id": "opinions-final-02",
@@ -48390,7 +48390,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "b564f3ecb94dd1fd10fdff3254a8f21e433787af458a77474ab8f2b9a2dce187"
+                  "sha256": "ca4ec33c03c9f68cee819276ce0c9297f0db39d40a6712f506b369ffbaa1dffe"
                 },
                 {
                   "id": "opinions-final-07",
@@ -48525,7 +48525,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "c1498aecebfc20ca4f834b10329773927faf02fc545e1dd58a2152570004c81c"
+                  "sha256": "1a30b3da7a58d350b14240aff50188ff96b468dc9111a9fe7d8d3f17522715fa"
                 },
                 {
                   "id": "opinions-delayed-04",
@@ -49531,7 +49531,7 @@
         {
           "version": "modifiers-assessment-v1",
           "locator": "knowledge/modifiers-assessment.json",
-          "sha256": "f94e668b97676c5ce72981c1ac6eb30b3dc055cdaf4bec0aa044b010d54126a3",
+          "sha256": "8a13a07d3a26ade5b80508f522f50f78781a45e4341d882af1942d2e99684d3c",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -49561,7 +49561,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "defe6c4fb849c29b2e81fb7e80d9c3666b47b12e3dd571f387f365293acd39af"
+                  "sha256": "4db00b9c97292061aba1323aaa85771a44737c60efc3e79f3755130da731d018"
                 },
                 {
                   "id": "modifiers-final-03",
@@ -49588,7 +49588,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "3a339e74ffea19fb7b6e67e2ec1295cc1cfdd45f75b777069153ec5c15867960"
+                  "sha256": "02bafc53d9b836570bab1ed9388aa83b0efff7b6c61ac5d564ee55f968b1ede1"
                 },
                 {
                   "id": "modifiers-final-06",
@@ -49597,7 +49597,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "7d12a8c49a379adfb7896de1c79688faf8ddacd447a636f86e9f7cc98e6dbb53"
+                  "sha256": "dd4bebbc57646c6bbbec68c72c94a0bd729522a66d3c3eddb614e4f4a39c3bff"
                 },
                 {
                   "id": "modifiers-final-07",
@@ -49723,7 +49723,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "319bb2883050afa123abf9fce3e3f699ee6314054980f3b57c7b3f5bbc663692"
+                  "sha256": "aba01b3261aea96bb8caee988a512fa9348db0c13569a727aa68de5f7bb2aaff"
                 },
                 {
                   "id": "modifiers-delayed-03",
@@ -49732,7 +49732,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "7815b672b3efd798dcdd10e541b1990982eef4aebc21ab92307fdd8454f0c03f"
+                  "sha256": "c27dbf2e5df94fadb58355033bc7ee3caa48d6392fdcc5888bc814a33ebe1c11"
                 },
                 {
                   "id": "modifiers-delayed-04",
@@ -49750,7 +49750,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "5e26e7f5284e305166e35f8b10f466c7c0b30938a780defed9174ecc5113cb54"
+                  "sha256": "448f0ad5a53a14af466c334371cff54bdbac502527c9d725ac3d0b15a6c4db11"
                 },
                 {
                   "id": "modifiers-delayed-06",
@@ -49759,7 +49759,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "816abee053c0abaeda1ac9dfdb479c4cae80975370b49f047d2f8df75c8cb98f"
+                  "sha256": "767b0ce359eb2d73ce3f875eb769d7e01975ce9bab4432f6cd3a3380538e0cf7"
                 },
                 {
                   "id": "modifiers-delayed-07",
@@ -50738,7 +50738,7 @@
         {
           "version": "timing-assessment-v1",
           "locator": "knowledge/timing-assessment.json",
-          "sha256": "1c0694113a511b3360fcd0b80f97389f926c23bc7685fe22329f5bf1d3831063",
+          "sha256": "811310ccd324aa8367267ec0ead6e1b3f91a2f15ebdcd4b88bb7275775e877e9",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -50759,7 +50759,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "89a44c7adaa1e557d6d986e5c399cc9624537a7ef03850155aa4ea9c9081757f"
+                  "sha256": "206f87d3d20edb102801b95a572609ad249a29dc3ca0e7cd35a475191b87aa70"
                 },
                 {
                   "id": "timing-final-02",
@@ -50768,7 +50768,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "36bfefbf8588e7a4c8394fc1c1efa3b8abd2ab296b886694189e663697c6d394"
+                  "sha256": "5bc63789dc1e0b519cb0dec601595532bc92dc167579a5daba933eeabfa235cb"
                 },
                 {
                   "id": "timing-final-03",
@@ -50777,7 +50777,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "6cd97e13ac43621c07f77deec1c2b04030ef1bd5c0df8d6425e787fde0141309"
+                  "sha256": "bf59c467504381b44079e7b4425673558a33b7cded6cbc82a8bf38cea3c8e5ab"
                 },
                 {
                   "id": "timing-final-04",
@@ -50786,7 +50786,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "51a936d8c32e3180d8b539c083a0b740ee56acdb3c657df3ef04f323967620bc"
+                  "sha256": "6e3208dbb5344f5c11c82248aa098be5d785ff89d4daf18534e30caa2f6130bc"
                 },
                 {
                   "id": "timing-final-05",
@@ -50795,7 +50795,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "73e213bbb07c8f2d3dfd20eca0066e03c57100c9e52dc5e108b63a9a7d2a3d47"
+                  "sha256": "52ed58863a7a89d0f7cd59cab00ca1af9c362d692c4589676909541ab368787a"
                 },
                 {
                   "id": "timing-final-06",
@@ -50804,7 +50804,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "df852d7df47c37423fdc16914050ab1e80802b7720b724abf8172100e87a881a"
+                  "sha256": "67ec74249cadbcd6f8e9748907c49471305fcb9d5b8740d30cc63fc8d103d196"
                 },
                 {
                   "id": "timing-final-07",
@@ -50921,7 +50921,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "3143571dd2885288349114f6db6bb86c6bdfba5701dcc63756901024de6090f1"
+                  "sha256": "0baf4786a0bbafd04807f04e0d6ec417f9fde3d5d1afd56cb88e4438b84c4ef0"
                 },
                 {
                   "id": "timing-delayed-02",
@@ -50930,7 +50930,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "dfe7c635093365d36769bbaa8b0c2fed6761da5655e20562e82dd9a9f819e12a"
+                  "sha256": "b8c0a2e3786c6edc5686abc6865099050ef6cdb41724210f7ba83bc85ef9211b"
                 },
                 {
                   "id": "timing-delayed-03",
@@ -50939,7 +50939,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "24b275ef981e08e76ed5185c6dac89e6f7d6f92388ad04e853faad9373569274"
+                  "sha256": "c65bd81cd3a16f5c659aa7e397a8bc4e3dc852686557e1fa9456887751283c74"
                 },
                 {
                   "id": "timing-delayed-04",
@@ -50948,7 +50948,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "ca052c853feea58a777e7f8668b01703ca7cc4e167fa493fdb36fb52ae1e0be9"
+                  "sha256": "60b7d162e4142ffe40cdc0018e4e13703011de320dbd642eab3300137f309eeb"
                 },
                 {
                   "id": "timing-delayed-05",
@@ -50957,7 +50957,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "2b13e84e605da1a90ca35556eea075e45ae63d680236cbbf0796ce9ad26d0714"
+                  "sha256": "f35bb73dd210f1e03e749989e7457e02054031eb863c8e4c9b2fa688502b91e9"
                 },
                 {
                   "id": "timing-delayed-06",
@@ -50966,7 +50966,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "a46f5fc6e8173e05add19533003a45bb7738c009e8842338f4d647d9d5906dde"
+                  "sha256": "b607941436c1edfc59510814aa705f2c26251ee3a6fab95bdeb52a644849ba7d"
                 },
                 {
                   "id": "timing-delayed-07",
@@ -51945,7 +51945,7 @@
         {
           "version": "favors-assessment-v1",
           "locator": "knowledge/favors-assessment.json",
-          "sha256": "64996af6a2f8c25b73bc5d964a92086403672c281d4074f90d26aca10aaea25f",
+          "sha256": "a7c04b18885b7b979346d507b81f7f2793387c23929bbed9f4bc5a3f2a6a2ecc",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -51984,7 +51984,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "9c7665ba0bf9f335c8965b5edfdc2ca3b1f3accd836c39e6ea4c00505e8bbf8e"
+                  "sha256": "35e044fe556e70ba9f9d26c6ef2f4b5cd8581b8bd4a94fd4f4ebff1b1492de9a"
                 },
                 {
                   "id": "favors-final-04",
@@ -52011,7 +52011,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "7fd939acee25951f9f6d72ec0027ad1014c4f3dc556d4743843b8bd2a73659e8"
+                  "sha256": "20a332d95f831ad275759a7774fae01806c73bb68fb1f9a1972deda13e840da5"
                 },
                 {
                   "id": "favors-final-07",
@@ -52155,7 +52155,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "4b1df7e2a0aba41427011bbc49799492794708d3da8c82e6cd47aec4c23f600e"
+                  "sha256": "e1adaf330841308e159b3d4cfec6b52b8ee285a06391585b9316968785ec340d"
                 },
                 {
                   "id": "favors-delayed-05",
@@ -52164,7 +52164,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "37504406a0bb775fc300a4e4bd37327f19d74a00efd35bd1789e1210fec153a8"
+                  "sha256": "8122f5303c084ab327970c2fb8d30a03adc5518a93d81b0a772f2b5110fb6303"
                 },
                 {
                   "id": "favors-delayed-06",
@@ -52173,7 +52173,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "6aac674a0a6e307281607d437005d8de00226b1ca193ca96f7efc2054deaf616"
+                  "sha256": "adb23ce672ef4846fab4da2e92ff1d14e9230790c0bab42fe1e395899af393b2"
                 },
                 {
                   "id": "favors-delayed-07",
@@ -53152,7 +53152,7 @@
         {
           "version": "conditions-assessment-v1",
           "locator": "knowledge/conditions-assessment.json",
-          "sha256": "f410ada4660778ef80ddc564003202e1351843a3f59285fc1798e3b74021eda4",
+          "sha256": "14b7e97b529383c92ba18b1f8b413dee6e697d8cc3c09193bfa647dd35c596cc",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -53173,7 +53173,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "2f8dfb28c71d6a6c78ec84bbf95766e36dc14caadee411c0bb4de0dd8a64fd42"
+                  "sha256": "5f707428d027731bc1b8ddfa54c85d3403d723d4ebfc3015a90c7a1b1ce31f98"
                 },
                 {
                   "id": "conditions-final-02",
@@ -53182,7 +53182,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "19c5f1a933f582b9b090f750d63252b3b57df1d0ba80a31724182f11d1b20dc3"
+                  "sha256": "54b4cd427c61c6dcaffecfe3b712d5af53454b12367da3d42f574e0496305d86"
                 },
                 {
                   "id": "conditions-final-03",
@@ -53191,7 +53191,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "977f0c7fec27dd319a78635446c7b04b0c3c064425a991a58afe8cb6b39d3d3e"
+                  "sha256": "1f273340f2864a8f7663927f2b501d0d031bf937369b089e2a6e77902edc1f06"
                 },
                 {
                   "id": "conditions-final-04",
@@ -53200,7 +53200,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "494695d20c3675bc21c3de5c2c928b85b6f2c91a5441ab905198ad40fe85df9e"
+                  "sha256": "b079352cd8a72c60959d1cfec540ca264faf39672d3e2a3efb5462a4cc70f0d1"
                 },
                 {
                   "id": "conditions-final-05",
@@ -53209,7 +53209,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "f313d7a06fa60c06f4eec3e5782297557b4172dc60d844964451ec8487470e70"
+                  "sha256": "09ae262d7a7f88184a98c2014651dc7daff76076fde580cfbe3bad97e6468922"
                 },
                 {
                   "id": "conditions-final-06",
@@ -53218,7 +53218,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "2b208d9a49a2b20d2c906ff01e1319aca7f5d45faa3affe9a3b181483878fefe"
+                  "sha256": "a67bfa33ab21c4995c1cdde6269edd7c00868f577c8dedc72291748c98344fae"
                 },
                 {
                   "id": "conditions-final-07",
@@ -53335,7 +53335,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "7d50a35a9a4507149113944acb6fde99c468204a9985d7684e53932ff406585d"
+                  "sha256": "50acc9f3590e5888d8892117e8a2124adda70872113ef4b9478167970159b75b"
                 },
                 {
                   "id": "conditions-delayed-02",
@@ -53344,7 +53344,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "2a4176ecdae3c67e2b954b3ad293089608629faaeee686e254c5c514c90a0e0e"
+                  "sha256": "d2b59f8172c1eb412675995d1832df159358d857f36d033789ecb6bb92075776"
                 },
                 {
                   "id": "conditions-delayed-03",
@@ -53353,7 +53353,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "5732c24bcd63f05b5cb565160351449b9ed953635fcf1484fe5b5d30f7f06366"
+                  "sha256": "7d0d398ad6324046ec7342a827dc5fd8c4ee3d39083feb950c1229a71ffb7623"
                 },
                 {
                   "id": "conditions-delayed-04",
@@ -53362,7 +53362,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "4a1f06790ba57f523e568cfbbdfe4636780d45b9210de8dbd34dd20b5a9afe93"
+                  "sha256": "86b92ed9f0cd7541d9d80a30b9aa6cb3e12c7f908dc6877b8c9090dac405a28b"
                 },
                 {
                   "id": "conditions-delayed-05",
@@ -53371,7 +53371,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "10b6218ed4aa364cf5568a33c9a455e3d4f524c4455048ba89f13a9101edf2c1"
+                  "sha256": "e65b86565712337d5456475f27e1466d822163ebc4f0105d07bb6f65cb8913c2"
                 },
                 {
                   "id": "conditions-delayed-06",
@@ -53380,7 +53380,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "7222e08bc516ba2e6407cf0068c048622b67647957e55f21c60c31b8a5b2bd59"
+                  "sha256": "4fa48ef36c02f0d7a26130754dbc896cd9ab6811e3e18e2690dc6e12f5b82c6b"
                 },
                 {
                   "id": "conditions-delayed-07",
@@ -56267,7 +56267,7 @@
         {
           "version": "explanations-assessment-v1",
           "locator": "knowledge/explanations-assessment.json",
-          "sha256": "31f67cb1788f96cf155735a6760ce9b8c41fd0e8b0429fee38c6998199856a26",
+          "sha256": "f9ef9b91f39020398a427369aad2446d264766be2389c6f967d9cad469fcaa75",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -56288,7 +56288,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "ca8a8bf70b6f58c6a1914e3ecb2f15d9cfa731ed278eb090afc7779748428d79"
+                  "sha256": "a9883df7e6798a840e3f19cb8a9a382aa89ffee732184d5ce6a02959c61bf1ee"
                 },
                 {
                   "id": "explanations-final-02",
@@ -56297,7 +56297,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "a47b5c81e7244f6ef16f0dd598c1ae68087496c4df5f70ff2db18237b21a8afd"
+                  "sha256": "2c220589eb2edae7bcdeaf7ea32da4b4573061b70dbfe9e44fbada9dbef72c59"
                 },
                 {
                   "id": "explanations-final-03",
@@ -56306,7 +56306,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "699330e9a9249df5fbb95146db4eda4336e15a623d15ed050cd27694a4d98334"
+                  "sha256": "3aed9c5aeaac20175f5ad27d32eae329179810f04045db06bc6f4b6820528bb8"
                 },
                 {
                   "id": "explanations-final-04",
@@ -56315,7 +56315,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "9c7be983ee009958bd95baca2f9e759009c9b2b232268cbe2b07819ec553a5ae"
+                  "sha256": "08b0799b2e8e5eba49649e037ea3ac10ff8499147946f4e0e573e8f78731aed2"
                 },
                 {
                   "id": "explanations-final-05",
@@ -56324,7 +56324,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "fe2ea148bb0883e0e07db2fdab5e110ca54a42b6ebf018c2cc7b8b4ebdcded64"
+                  "sha256": "5c55a6f038830ce05e7cc49a41c1f9c3a604a7b821f1e7307c82c4ad6d678ed9"
                 },
                 {
                   "id": "explanations-final-06",
@@ -56333,7 +56333,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "2aac7d8167a40a3827eb2b13788a774403325d2647c7703379d5b41b8115fd0a"
+                  "sha256": "e2ce8fa63bc27ce86887c4231687cbe05c09c4c42c6fe461ad11b89c42649d7e"
                 },
                 {
                   "id": "explanations-final-07",
@@ -56450,7 +56450,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "5c8107e6f7379b3e7cfc1c6e42e3f546b15b117b34b28bcf8a3c619f1383a275"
+                  "sha256": "dcbd7d6fe6db5fea0d8e8ce94d880c4459a851fa674a1775f6af587d02d1c8a8"
                 },
                 {
                   "id": "explanations-delayed-02",
@@ -56459,7 +56459,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "6bea83fe33bde0e97a320fd9817622ff6f2f591c84f38fefa745d12d3a24d3a9"
+                  "sha256": "2d55f251454d86c2f34eee9bcc64836336707461a10e2b0ba337e9d29dc4aa5f"
                 },
                 {
                   "id": "explanations-delayed-03",
@@ -56468,7 +56468,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "ded0bf24c45aa8730a3503e70006406e59a7a2f6d4b65664496e2873e6fad046"
+                  "sha256": "48a32e4deac6c5824cd48f59c7c50fd23df060cea9b708839b6eedc5d0509b64"
                 },
                 {
                   "id": "explanations-delayed-04",
@@ -56477,7 +56477,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "99575002c4fba873c31afde66662e79d63d9ea9f801e0831803e7d6e4b06aee2"
+                  "sha256": "2cbe674cbfc3cf47a2b309980d74ae99f5555a58e6dbdb77755cb1e784e9dcee"
                 },
                 {
                   "id": "explanations-delayed-05",
@@ -56486,7 +56486,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "0f6ef98363a555d67a0143d87da5514ed83eb6822c08a865bcd23d535a0aa966"
+                  "sha256": "1f9e7ca2a60e63824009131657254b49b7e8fbd06b70d04d37d7b89143626beb"
                 },
                 {
                   "id": "explanations-delayed-06",
@@ -56495,7 +56495,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "03b9399e64d4af9bcb889eb38ed7390c003032321f7f3acd8064c3c85a14c78e"
+                  "sha256": "9b3bd820ce892321a15e7a2b2a51a3f37f23b4406bf28dd801d1c39c149c2938"
                 },
                 {
                   "id": "explanations-delayed-07",
@@ -57474,7 +57474,7 @@
         {
           "version": "potential-assessment-v1",
           "locator": "knowledge/potential-assessment.json",
-          "sha256": "5e3c1effd28bc84b343fe6f1a5acd3fdebfa2b9e7fdc30880e1be4fcfbb40b72",
+          "sha256": "ec6bb177e413b7a833aff51d4ac953d98fef2fde157efac0d420c2a050e82f8c",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -57495,7 +57495,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "70e8fe8f43ba8a7502bc760ae6a1ee99df4df3205e885e2cf2c115bf1cf15013"
+                  "sha256": "e0db89fff98c3033ae2c886a94b7302abc403927649839a76c22995694184c21"
                 },
                 {
                   "id": "potential-final-02",
@@ -57504,7 +57504,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "1b27c0d251c60d7177d7cae6475a2d6951b373b6e0f011386008505f00b8e85c"
+                  "sha256": "bd24216a76cf14aa8c8659a4710ad18902a9a0fe87b2d4243a3dde9d7a43a35f"
                 },
                 {
                   "id": "potential-final-03",
@@ -57513,7 +57513,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "4ecd42c62fc4bc6f6ba035d9b3c0f3acbf450a82c353c98f60faae9ded3364e4"
+                  "sha256": "10d14eb7c6be3d6d1e184761a91a490241959a0b5b9ccd8ac6b90e2726df7a8b"
                 },
                 {
                   "id": "potential-final-04",
@@ -57522,7 +57522,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "13b43cce40aca60e95d6fb177528b80a132959f55288aa6718a8bca572b745f4"
+                  "sha256": "6d26f272f0acb0507b44d5093aa5f844f15d4a320b0eaac5a344dbee54d2c6b5"
                 },
                 {
                   "id": "potential-final-05",
@@ -57531,7 +57531,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "9dd90f673c490e21e64b97c7d2ae8d71a9e9195022bff1a4cfde2f522ea8c212"
+                  "sha256": "6deecfaf78234fc9ec542e64c1d4152e8469935d13fc1362882f4a830fda5626"
                 },
                 {
                   "id": "potential-final-06",
@@ -57540,7 +57540,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "3d0c386dd5b5ca879430eec4975d3cd4018cc3b91e402564b8c3fc64f746d033"
+                  "sha256": "367220e437d28374363cce648e7b424599100a99a6caa3ec08784ff9c9467998"
                 },
                 {
                   "id": "potential-final-07",
@@ -57657,7 +57657,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "24f6e96058ca24d9cf9ab3b64a5e79774ee178f64043cde8f0afe6c2788625bd"
+                  "sha256": "d0ea007a163240f03e3cfe0b28ae685b80c94786c4eab3d4af370c71cd48a391"
                 },
                 {
                   "id": "potential-delayed-02",
@@ -57666,7 +57666,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "9c70d75eeda195a413b2e5ba42fcad09b4f9c27054be11b5337a15c6bd9f6a38"
+                  "sha256": "e912f1767845919631154fdb9448f540ef12e6d61d5bdd97d4559cc95b06b3a3"
                 },
                 {
                   "id": "potential-delayed-03",
@@ -57675,7 +57675,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "ce6dff32f45a6b8c5adc15051d7a8cbd5f1056b216e6403f358a28ae757116cc"
+                  "sha256": "362e54f856c7382f52a1abaac2fa2361190ba22c749eea5332206ea6403b05d5"
                 },
                 {
                   "id": "potential-delayed-04",
@@ -57684,7 +57684,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "c35773619e9670991046a34a7e95927b01c5c50630413d2f8d72a709eddc612a"
+                  "sha256": "d826e8ab7963008abac8e5ef455d243bf8a86a27d562c47d5c21b263cf3bc7ec"
                 },
                 {
                   "id": "potential-delayed-05",
@@ -57693,7 +57693,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "a55b7bbe0a660855d01ba0db9e07eb54f8ea8582067adb48a1e5b26e0717839c"
+                  "sha256": "82a5273e71d3789e0d914b05880de27f264f196e70f1dfc594baff6ef52cd31d"
                 },
                 {
                   "id": "potential-delayed-06",
@@ -57702,7 +57702,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "27804882f54ba27251c2d64bc8299f1a54d70c602d50b2b3ffa9f13034cc1916"
+                  "sha256": "2ebcf6b8c1c249ca91bd96058a141e26ade8416911d02ab8f25efe3a68172e90"
                 },
                 {
                   "id": "potential-delayed-07",
@@ -58681,7 +58681,7 @@
         {
           "version": "habits-assessment-v1",
           "locator": "knowledge/habits-assessment.json",
-          "sha256": "dac136422fd6c43b45c9fd17020097e75731689267eadc82bd23c88a150c0547",
+          "sha256": "03926e7c7c5e0678bc258bd00e3bb6a1958796a660a60172d2c8ca7b58c70223",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -58702,7 +58702,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "2649e982517642fc2437ddea0d87a329837a5fddf1030ddf8ee2965ecd719f83"
+                  "sha256": "3cb542349247cab62f1aaef22b55680de1e0d0bde151627c108dc6ebff7ca77a"
                 },
                 {
                   "id": "habits-final-02",
@@ -58711,7 +58711,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "be52d597bf5e8c713ae977c6fc06f05081366f3b01ea731959f67cec40a31e24"
+                  "sha256": "7ed17f89f34120ae99b77b0ea3041edb77e75266a361db05b1ca0ff784aeba43"
                 },
                 {
                   "id": "habits-final-03",
@@ -58720,7 +58720,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "ecf67d36a5ca7f2e0ecfc68ce4c87ed9e26dc229041445684f883e56d73aa3c7"
+                  "sha256": "77d24043cdb589ab40ef64077ffbe663d8fd98d1fa9ba422754925f01c62f672"
                 },
                 {
                   "id": "habits-final-04",
@@ -58729,7 +58729,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "9eb7a1c7b48b1ea19ba334d2fb15df4048599d9c273e68ee702883858dcfdff5"
+                  "sha256": "eb5eb81cdda4a9242dbcd482d8e1f15173296ac0bbb4057d801c7f38f907644f"
                 },
                 {
                   "id": "habits-final-05",
@@ -58738,7 +58738,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "69d5d41daa8a247b3b6aec82ef11a23b0ad3a8a4b6b0069a1b20e4ea9bf3d25b"
+                  "sha256": "e615f605a3dd959bff9a810f08bbd066faf9aca27683dd254f0e1ea72887e2ad"
                 },
                 {
                   "id": "habits-final-06",
@@ -58747,7 +58747,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "e3c16904505524f0ad2a79bb211c6f13786e9c67303a625cfa1b97b5e2461213"
+                  "sha256": "faf402bba3b67befa607daef014b281843d90ab53352096566856080c63b2b39"
                 },
                 {
                   "id": "habits-final-07",
@@ -58864,7 +58864,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "d89a0c4328d2996570931dafdbfa66203e54044f2426908a002ee06cfb921b66"
+                  "sha256": "db6d7783eafee98bc40f5df7d7a6ee3cc41f25aeef246bb14dcafb6bd48facb5"
                 },
                 {
                   "id": "habits-delayed-02",
@@ -58873,7 +58873,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "be962c70759662f2cd30831d142eceac817574a04dae0b39d06f333749b4949e"
+                  "sha256": "7af5f9b7a6bbabfbd6f602b8796b4ace378564218fb7c3ca34863feb6bcfcfed"
                 },
                 {
                   "id": "habits-delayed-03",
@@ -58882,7 +58882,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "710f3ebefd7a91f8f4afd7fd6cf5c1395970847ef561c6d37272e6871f5d17c3"
+                  "sha256": "7d45ecb6976f305c41af812f3d81479bcf1701b0facf8bf21330cf8eab494a42"
                 },
                 {
                   "id": "habits-delayed-04",
@@ -58891,7 +58891,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "a6998b7163939c4f991b55e1c9b5ae232664d23ad090808e8c95f412e77c2385"
+                  "sha256": "9027407900dbaadfbbed39d476e176518a8ffd248f475cacc2e21c7a3683e57f"
                 },
                 {
                   "id": "habits-delayed-05",
@@ -58900,7 +58900,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "32e036e8cdf0bc42b6ce792df3834071bbb96d62695272f3fd929e5a35bf0823"
+                  "sha256": "e95652f418cea08d824d2df3cc2a1ca383cb9773b8122657fc1b7b83c0cca364"
                 },
                 {
                   "id": "habits-delayed-06",
@@ -58909,7 +58909,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "da84f6e1bb105e7dc4d9d0590a60a8fc0e0908719847aa18c771c073df239d59"
+                  "sha256": "264f00b810a5ae9d9c6c409634b3fe9bc0542954a0028766ce2df6ee8eb6d93e"
                 },
                 {
                   "id": "habits-delayed-07",
@@ -60524,7 +60524,7 @@
         {
           "version": "mishaps-assessment-v1",
           "locator": "knowledge/mishaps-assessment.json",
-          "sha256": "eda6ec68bdd29e8c749341f618c7afcc517af5f97bc6823aead3c3f8fb6f62d5",
+          "sha256": "d5aa697b614093c3dfdb9a9acd322005a8ac519c639cebad68875c785a16b75b",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -60545,7 +60545,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "4b76fcee680c6732f31f1d07cac447c5b7cc25f225ae446d76a84ca5b1205911"
+                  "sha256": "885f0a64e9cb9bfec2e592f56f62e807ffb19f6f829f4b83f22bae413ade8ca7"
                 },
                 {
                   "id": "mishaps-final-02",
@@ -60554,7 +60554,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "2d42121c3e9afa34ca6a30f62e6aa17567ce6ce67f4a76545901a095fd5c233f"
+                  "sha256": "00bbe13d0381b3aef8cf509570df658ed4a7a27791d2abadde6f6a51ed4d01b2"
                 },
                 {
                   "id": "mishaps-final-03",
@@ -60563,7 +60563,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "2bea6a3d59f98dd57ff1186604c8554f5a411bc0082eeeaf19e7764f0531df76"
+                  "sha256": "e5fc40f3e702ba915dd7448a1fb073b67922007e19eb641281a40d021b2404cc"
                 },
                 {
                   "id": "mishaps-final-04",
@@ -60572,7 +60572,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "ee5d3a1938ad25a14bd3f7a970d1be5c414277f6622cbbb3567c9bbafe600a30"
+                  "sha256": "f93cc36a8e3b2b737a172819f56e8d4fc7c42ade58e30336c85eb773390ee9e4"
                 },
                 {
                   "id": "mishaps-final-05",
@@ -60581,7 +60581,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "5aec4ff904de2efd716ca38bebfbb906b206b64bb8c21efbe941efc3a9840ab6"
+                  "sha256": "adc66a08072ac72b238a10b76d8e7e01a757ca7b0761cc3cb4398853be8efc58"
                 },
                 {
                   "id": "mishaps-final-06",
@@ -60590,7 +60590,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "0840d63c7f3b3765afef0628b2c59de461cc831f2e9925204b52e8b1ba5f3c10"
+                  "sha256": "b1347b3a08d57fb8817c64996432284f6cbca988aa065049dda3b0274e8c7978"
                 },
                 {
                   "id": "mishaps-final-07",
@@ -60707,7 +60707,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "cb833c894b1e018a38c2a81f4a6dd76e9c96a9f8d021717b6bb88fe5163c0ed1"
+                  "sha256": "b961c9e86351f6d2939b3248b0d524ba39c894742fda49b48e9e9580ebac2759"
                 },
                 {
                   "id": "mishaps-delayed-02",
@@ -60716,7 +60716,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "2c91aefe0baea071f535e1ffc74b8b99f3597dd9c41f4f1a511304f1c40ac062"
+                  "sha256": "d8c74be1ad5c67268b10aff77432a2f723901fd8d67f063b02e50af4a1db42b7"
                 },
                 {
                   "id": "mishaps-delayed-03",
@@ -60725,7 +60725,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "9d5fe3c7c2a0d4b8952f9894b49226a5aa2b408d7f2f2fa10f16eb4e945ea070"
+                  "sha256": "f5a333c6b812ea3a761f0dac21331ce22d1fabcceb8b14597fa2034ec95c9322"
                 },
                 {
                   "id": "mishaps-delayed-04",
@@ -60734,7 +60734,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "05c1f9ca6c4c7424455c772fd1186997caefc8cee1dc2ec5d1665469d96ac5c7"
+                  "sha256": "b0cc9b053d72a6c67f6d0770163daa6f132f9457335a9500f0056721069e184d"
                 },
                 {
                   "id": "mishaps-delayed-05",
@@ -60743,7 +60743,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "b45443cb75cc36e41616baca904136898a46f3ff121048c55b026034d753451c"
+                  "sha256": "e8b537d14528fb27df36129c5d79035de40b8021b3568235ec5c15b0a2799c47"
                 },
                 {
                   "id": "mishaps-delayed-06",
@@ -60752,7 +60752,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "ab2a9a4d9145e20d3980b205e41f8cc8565c664125c7116f404c4816cdf79664"
+                  "sha256": "1238fa8e629b3496082e7f32fd55652193ec299de12e3adf281b67821c48d931"
                 },
                 {
                   "id": "mishaps-delayed-07",
@@ -62367,7 +62367,7 @@
         {
           "version": "arrangements-assessment-v1",
           "locator": "knowledge/arrangements-assessment.json",
-          "sha256": "78cf4f3a495b2bfc7a2ca60961b078c821eed2009f9a184e40ec38d444e0d270",
+          "sha256": "b209e5483588a602cbadd1ad74572127ed6c34612546c1b97a602217ab88a851",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -62388,7 +62388,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "c26885e2c019ed975f7baca9f4df87bd32287c18f61ddc0ce69e0b7d9014cc75"
+                  "sha256": "32ef98ec6b855ee8da3b77538432a2c751b04a5518e18109565573a38b8c66a7"
                 },
                 {
                   "id": "arrangements-final-02",
@@ -62397,7 +62397,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "98ebeb205e20dcdb40e8598f8c0346a86ec7b0e0f0daffe13913c59242e3dd81"
+                  "sha256": "01e036c2553e77293aa334c6bfd3a467fda984f0c3e34a3d8571dc88a85ad3b0"
                 },
                 {
                   "id": "arrangements-final-03",
@@ -62406,7 +62406,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "4a09d65d44554ec0deef010e20de9569b744a05102b09d9bf2819a07130c9160"
+                  "sha256": "ebb359d7d176b48ef872579279ff449bae15b4aac2ff81db13fa9275e58a65b8"
                 },
                 {
                   "id": "arrangements-final-04",
@@ -62415,7 +62415,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "3fdcd7ad93cfdbc95ebc6755a17ad6e49fda50df52331b8aee119f500ecb3a2b"
+                  "sha256": "4d9c0bccdac18834d6e194c3ed7d558146c476ce4a37fce5d8961b04713341b2"
                 },
                 {
                   "id": "arrangements-final-05",
@@ -62424,7 +62424,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "995d3390920bdab71c4849a3de619f8bb05224bc37a0773b371c2233b6cd0dca"
+                  "sha256": "f6455fafa216d32a71bebd2f484dfa4cc55fd3527e0c65936c69b87020e8a914"
                 },
                 {
                   "id": "arrangements-final-06",
@@ -62433,7 +62433,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "1aeb57a01a9647e6c7983c08404a5876c8d212abb512b9817b3ebc60a044fd7d"
+                  "sha256": "23e111f341ee1c38b6ffa27d26456a8c52a8f9504dc4034a79fd941037ef5017"
                 },
                 {
                   "id": "arrangements-final-07",
@@ -62550,7 +62550,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "afbb5f3e9a454b172f41398d20fccd691d8fc130da8c29f217b4b3f2e0ae845b"
+                  "sha256": "e5d220308994db7f8ce8a8ceb0e310c34870a8438170c359b5628afbdb82f9cc"
                 },
                 {
                   "id": "arrangements-delayed-02",
@@ -62559,7 +62559,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "a608c46c28bc27be10f8d366dc768782321914f24ba2aae351ed89edb5d0d273"
+                  "sha256": "7c8c79e565827ea4377bb58bcf1d0f284d43c5b12d97b35cba4df5c1f07ff4d3"
                 },
                 {
                   "id": "arrangements-delayed-03",
@@ -62568,7 +62568,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "a6591cfa6025234b45745948f94d4a098b34241d02ae563be5d099f3582e1f84"
+                  "sha256": "eb90b7b907b4348aa7f8f4534f78041d8799d77f8d3fe7ea1c7dd86cbb4de449"
                 },
                 {
                   "id": "arrangements-delayed-04",
@@ -62577,7 +62577,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "6d1f0eb4a3eeb979f8c6db4e3048d4ff5a2397614137725d2286cb822f118850"
+                  "sha256": "af191ec1783541131aa3fd343d77a21b4215f18c8d037208aec9739ca0cb480b"
                 },
                 {
                   "id": "arrangements-delayed-05",
@@ -62586,7 +62586,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "9cc97a3b7b213be3116bde61d38e204aa96de88a1f21ecfa9e4c51c5990ace1c"
+                  "sha256": "3f9da9c6338e1dca871a32eb077c3e262ff956fbb1c94bca54a796491cdbf7c3"
                 },
                 {
                   "id": "arrangements-delayed-06",
@@ -62595,7 +62595,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "4bc8ccc26897f098c256c878e5beef69b371f82c77c73691ab45d5a609741613"
+                  "sha256": "70d85bf6efe70221c1896b855d037f2d83b4ed790698432c177c910ce59668c6"
                 },
                 {
                   "id": "arrangements-delayed-07",
@@ -64210,7 +64210,7 @@
         {
           "version": "intentions-assessment-v1",
           "locator": "knowledge/intentions-assessment.json",
-          "sha256": "c7af34386675024cd051779109032393e2c5726d419c947593bef19c0eadfa54",
+          "sha256": "928f4b055be24e2ec0efb769029710e6f354c3adceeb759faecfce4cc1cf5adb",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -64231,7 +64231,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "b8972a2c320007fe73a5800d32fafa22c04921059f563745edd7c150023ff5ce"
+                  "sha256": "a54b4e3f8beb805383c3a18565a541f571c3832b21f7e3fe3927c8a32081d7af"
                 },
                 {
                   "id": "intentions-final-02",
@@ -64240,7 +64240,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "2ffbd3c19c864b15e8509fad55bd080e33ffa2f515560b2a065e8463f2d3c836"
+                  "sha256": "100bebe46e65823a35459a57c27bfa9b8335a6f1b091368a60dad1e59fbbc71f"
                 },
                 {
                   "id": "intentions-final-03",
@@ -64249,7 +64249,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "95a1d3ead6cb615c0557fceb5f4cea77751d2cd8fb0969eecfd177b26f6cd51a"
+                  "sha256": "27e71102301991c75cb0a69bac543b8432e6416f058ed49400cd2a04c458a4ab"
                 },
                 {
                   "id": "intentions-final-04",
@@ -64258,7 +64258,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "e5217411cd6e7019d8cec6f6a912ac79f70e78b8e9d0f99935ef5ce957c17dec"
+                  "sha256": "91b00ede2d6f5ef768aeda6ed7c8d7bf4fddb0e8e769b6b19113322f28007854"
                 },
                 {
                   "id": "intentions-final-05",
@@ -64267,7 +64267,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "d237b8bfdd98c0ed21ff1ad209881bd5cabc99c20aef547ef6cddb624b78abab"
+                  "sha256": "d7f30d0eee2207942765d76f633123452d78d2ac35329a9216e06dc6a13fbd59"
                 },
                 {
                   "id": "intentions-final-06",
@@ -64393,7 +64393,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "c8c35fc6f7d7e3499f7ebe06c08a473eb834e654ba30dff26bf8fb2560da45ad"
+                  "sha256": "6a9a4682ea528b827fbef7a3d1c908c7c7c28bd34f6705db0ace27558be74662"
                 },
                 {
                   "id": "intentions-delayed-02",
@@ -64402,7 +64402,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "d957268483edcbb38d5c595134dddc5226d2f2e4894ce0303faf9e4637df0b21"
+                  "sha256": "82df09b38c054b0127803339102e72b3ce376445490db134be4f1efe1e80a9d7"
                 },
                 {
                   "id": "intentions-delayed-03",
@@ -64411,7 +64411,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "365fffa9926a8a1495cea600828c7238620e414fdab5b9a44c394b43fe1de150"
+                  "sha256": "5d2bd93832d7a4ef85b2fa4689e6dcc47e6e6d8ae102ce2ce1141a80e0bdc788"
                 },
                 {
                   "id": "intentions-delayed-04",
@@ -64420,7 +64420,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "ae871aa4bd48f2d24edc14888afb9d97d98e049006d7fbc809449a041f6477c0"
+                  "sha256": "5f28f464e7c5ed3cb7b35d43ec5014a21f09ea262901051836092575a70d4b50"
                 },
                 {
                   "id": "intentions-delayed-05",
@@ -64429,7 +64429,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "9300bbf60ec6e3cb3951d2b9393197738f68dc32456cf70a84399d954876e17b"
+                  "sha256": "69ed988c74fc93e80b5a65479f22aabf6ccd5f9e8cacbde17766e2816b6f6901"
                 },
                 {
                   "id": "intentions-delayed-06",
@@ -64438,7 +64438,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "c951b01670329ac55aa594bd7cb632b0106fb2287e2cd24ddadc35b02cecc965"
+                  "sha256": "69103ffdb5609718087863c92ef79acaf336f0819b02d3482ea23f195cbcc7ee"
                 },
                 {
                   "id": "intentions-delayed-07",
@@ -66053,7 +66053,7 @@
         {
           "version": "advice-assessment-v1",
           "locator": "knowledge/advice-assessment.json",
-          "sha256": "c7e96fc131fd8504f7dc475844d6034e83e5a932c2f170711f24d313e74c5361",
+          "sha256": "03dc5b2cd917cf08ee86a577e422ab76979a0ece1df4657e59f22e31c4876d1d",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -66074,7 +66074,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "3e5c64521fccdd794f2eb6a4f1353fd8764d0f88be17bfc1e69a7186a139870e"
+                  "sha256": "b70cb44381123736993254cbb3a1210d44decb142a326d49034a1b3389fb3e66"
                 },
                 {
                   "id": "advice-final-02",
@@ -66083,7 +66083,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "d5070b16a0a3706a681bd072a8f8ea348e98b3a3da38c9571853514457fa9546"
+                  "sha256": "8b7ee2c970c3ceae809b54c92cce7a521de8bc96f6d8945ee147ee339fdd0374"
                 },
                 {
                   "id": "advice-final-03",
@@ -66092,7 +66092,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "bf1298bed6bc4628435bcb2ba419a9ebc0713c323dd8d9496ed7acdda1043e1c"
+                  "sha256": "ca110945bd3d9bd82eaddd5baf4a451e5b5818539f3e568b74e0753739cb9fd1"
                 },
                 {
                   "id": "advice-final-04",
@@ -66101,7 +66101,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "81e7459eb1e658913c4e60b94adec0f7ff169ddfa18dea6e073dc0ef975945db"
+                  "sha256": "3ff48367ed5b2e413733132a38498e8f9443038521521ca12c9f1f635ac1bfd9"
                 },
                 {
                   "id": "advice-final-05",
@@ -66110,7 +66110,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "17567f1c35de8fe71c8bcf672959005099cdf0b983f2a7dfa43d5e2f0f798664"
+                  "sha256": "5d1f1c60fcb22ecfd9605bec96b0d25d700b502c22d8acdac6ad294f75bc0cf2"
                 },
                 {
                   "id": "advice-final-06",
@@ -66119,7 +66119,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "a54f4904b66bf628e31d1fc70d24b8fed5c88f5da5653dece6105a5e112bf74d"
+                  "sha256": "1a68ca5ac7c1e70916b6ddc82308e2420f5a76338dca4b1f4b72a796e46bdf1f"
                 },
                 {
                   "id": "advice-final-07",
@@ -66236,7 +66236,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "ccc48ab8ffa70889f2a5d831acde1058d0d75aa285a54a4a4f87568c2f459996"
+                  "sha256": "4a406dcbf86bba58dd2f1b259d0f5864b37ca0dbcdb858ddb418a7a07e3298ee"
                 },
                 {
                   "id": "advice-delayed-02",
@@ -66245,7 +66245,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "7e1bd0ac736611a23382f3f4e404b359713c95ce0ebdb66f324811224811f6b4"
+                  "sha256": "231ac275dd6f75da7a4d915037ab4597194edd7fd55cc66693e17c5ac2708ed7"
                 },
                 {
                   "id": "advice-delayed-03",
@@ -66254,7 +66254,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "6b47552360076552acbaa07022fdebb87ea8d5b775aa2d93582ea599fd3448d7"
+                  "sha256": "53f602b966e0079d5028bfe8220291313ba877471b182744463867ed7c25b92f"
                 },
                 {
                   "id": "advice-delayed-04",
@@ -66263,7 +66263,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "921c35a110892e9cc2b88a6f9d823fb00db859bf455993f8a5a247c27164bf45"
+                  "sha256": "edbd809571f920c7b2e23200181f079c5e37120df66b5f27464539a36a3cd5ef"
                 },
                 {
                   "id": "advice-delayed-05",
@@ -66272,7 +66272,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "e3bf85485ada201d9371c3fd798a2eeea1e554d04bcd36791211f8f2621bea65"
+                  "sha256": "0f44a2ff5aeeb3609645be1d9f743b4de57a417f50c20c04557f184c25735722"
                 },
                 {
                   "id": "advice-delayed-06",
@@ -66281,7 +66281,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "9fef853989bc7ca87d59a6ec2f8661a4d6c796837c539ccadd7877b301707567"
+                  "sha256": "af513d1a8ada73096d834c81020e69d8b9c06662f58c17f324851733ec7b425d"
                 },
                 {
                   "id": "advice-delayed-07",
@@ -67896,7 +67896,7 @@
         {
           "version": "messages-assessment-v1",
           "locator": "knowledge/messages-assessment.json",
-          "sha256": "c35652bd53faceacfc259825b9a2e6f2ebe01777ec8c489d37d626b8d6132c0c",
+          "sha256": "cadf2061358343de882c26c9ecaec1f961c2614069395ce8b8ae1ec66d079211",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -67971,7 +67971,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/6"
                   },
-                  "sha256": "81e8752775b0843dc90d565a14bf108ef8c23d62b1a84d9214573e60f40b1f13"
+                  "sha256": "100e89c60cf332a49e801c9723e58e23510c633f4ceb5949f7c2ec4c2302087a"
                 },
                 {
                   "id": "messages-final-08",
@@ -67980,7 +67980,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/7"
                   },
-                  "sha256": "c54df9a1dc6de24387a19cc74d16eb81c8062193e51ba1655c6f3b2ae8f8136b"
+                  "sha256": "2773ae4911a284beabc8c2eff3c7f317d309bdea66ed485bb030381bd332aee7"
                 },
                 {
                   "id": "messages-final-09",
@@ -68025,7 +68025,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/12"
                   },
-                  "sha256": "d9509b3c9e9a0923b432b3944380d14ff50f87c85dcf35641895ca88107e92ae"
+                  "sha256": "49adb2fbcb7c83e9f83d2eb8a22ccf172dd7b6016e735a5a3258e72fad94d434"
                 },
                 {
                   "id": "messages-final-14",
@@ -68034,7 +68034,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/13"
                   },
-                  "sha256": "c26a3ca24c545dc9090b4995a97f9b00d6fa492dffb4f345793cc23395b30470"
+                  "sha256": "977339cb33f7357feac1766a4c6001b542ba1690a349470397b577cadac4fabd"
                 },
                 {
                   "id": "messages-final-15",
@@ -68115,7 +68115,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "c641dd579a12ccb562537789d72b595c061d851e09d8844d2b92d68622f60145"
+                  "sha256": "fae529cc0149f22d18cc57283d826c0c3f0b0c2146cef5b16027c22d6ebf7fc9"
                 },
                 {
                   "id": "messages-delayed-06",
@@ -68124,7 +68124,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "8dc0b7e62068bb3eec3da01ce06778a028eb193df196ad2d1e2352ccc0898c34"
+                  "sha256": "0066a613b7284ca35ec13c16ca06653636dccb847c60be994fdaee70f42958f2"
                 },
                 {
                   "id": "messages-delayed-07",
@@ -68151,7 +68151,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/26"
                   },
-                  "sha256": "d0975b02a44e7637eaf6148e3db223bb14c8d88aed08a8f8612099d0ebd83259"
+                  "sha256": "a5a3f7cbe674ab4763b2bcaf075e23daa66ff4935168290e59e4315bc6a408c7"
                 },
                 {
                   "id": "messages-delayed-10",
@@ -68160,7 +68160,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/27"
                   },
-                  "sha256": "2b1f73c1e8d0c9cdaa1ada89f96812b64ef3b598469d0ea54f12390256e2bcb7"
+                  "sha256": "7a0aa36762be4f62adacef20d7f4d61f5da05e1228c06d0449e0629ea82ab191"
                 },
                 {
                   "id": "messages-delayed-11",
@@ -69739,7 +69739,7 @@
         {
           "version": "instructions-assessment-v1",
           "locator": "knowledge/instructions-assessment.json",
-          "sha256": "cd8ca1d13369c8d81a7991df5f569bf240a12048b49672e734ba8fb01c4306f0",
+          "sha256": "8740cc4c3ab9e9f4f6af2e16007d2b1d85ae08f927a265b2d385d12531cc5c1d",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -69760,7 +69760,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "3cb9d259b65dbf1075dca4a78cea7cba58fbca7766204776c79fcd06501b2f33"
+                  "sha256": "308b36b8347a557d760757e5dbedc9d6762db6843fcd2f797a880e73d0542e11"
                 },
                 {
                   "id": "instructions-final-02",
@@ -69769,7 +69769,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "fa428450a5e6de2c60ce10bd4e3e269b3f8890783a5d07b652b4dd5ee8c72b92"
+                  "sha256": "9708c54b0023df09d5792b619ab1f762ee42077dbc2e5c6b7c8927f4bd954c1d"
                 },
                 {
                   "id": "instructions-final-03",
@@ -69778,7 +69778,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "c94d450c1cc46ecfb4c92cb8992411cd86dcc1e9505d189a23c8d2d904e9321a"
+                  "sha256": "b16186e2f64ff7da38106393484f70201febb2c0380382869a0f51c84367ba3b"
                 },
                 {
                   "id": "instructions-final-04",
@@ -69787,7 +69787,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "9174ea2aed18aba160d6fed7e9f3d9326e67a88bd6701db413b0497b1c162681"
+                  "sha256": "695d38995dede2bda1555e28374318c01aaff864e0cd5a21acdfb968419ef045"
                 },
                 {
                   "id": "instructions-final-05",
@@ -69796,7 +69796,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "55b532d22c56631b6b5ed3d830d533492e49f367b70e1809f869b4d6dbc10103"
+                  "sha256": "623d6c0d78923c951482d00b9201103d497f00511796a2e77079132d67244b15"
                 },
                 {
                   "id": "instructions-final-06",
@@ -69805,7 +69805,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "b649b47bfa15de0a26558b0d916c8f8dc3cc3652b70dba454fe6fe2e1bb7cbb9"
+                  "sha256": "e01ad0d318551446dc4bf491dc0cda0e470d7a34e1614a21034aa732e97c76ca"
                 },
                 {
                   "id": "instructions-final-07",
@@ -69922,7 +69922,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "967d13cf710782cc7ff3416bfc63590d7eabd516536d4e03e38c13e8e2d40756"
+                  "sha256": "baacf697f47e5c8cf89b94e13ed4db86c25dd9c6847ff3bdf2d1add22c6bf613"
                 },
                 {
                   "id": "instructions-delayed-02",
@@ -69931,7 +69931,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "ddb2727d5056b18546b03093479b6e9554d567c1053081276994e389e9fad745"
+                  "sha256": "c1c001bf72a936fef0fd5a3531404d494af46a57f402af9e15a934a66e655ebe"
                 },
                 {
                   "id": "instructions-delayed-03",
@@ -69940,7 +69940,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "1b183639fc1e8b738ce6a38a42a96e256d5a9de4ef1636c6e22f6a3349e8f4d8"
+                  "sha256": "8682dc0ca74ddce42e4fbf5261345efb71576272cc8f0f34f988be8b25637fb0"
                 },
                 {
                   "id": "instructions-delayed-04",
@@ -69949,7 +69949,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "ffe2b2a0ac0edc6d200449f5d780aa0aa6aa4e2e31582768f2c6e8e7178f789f"
+                  "sha256": "236284ce3cdc33d443889656acc4fab6df44d54dc592da262fd888f920c77ea3"
                 },
                 {
                   "id": "instructions-delayed-05",
@@ -69958,7 +69958,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "003cf00a9510d6ac4be0a6cf778c0a1ae466fe38d9d78bfff7a93d99f64b5e9f"
+                  "sha256": "672afbfb5b1c72d931ba6dabb41cbff43579f578576d0ac5c93d332ae0082c78"
                 },
                 {
                   "id": "instructions-delayed-06",
@@ -69967,7 +69967,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "fc942261fbb3521584768b24f5a0a904e3ee3f1e111983468c20ba8047d9c6cb"
+                  "sha256": "a665adb0e83186ee824a85fc1928d780921f63f23f0bdf8df298f0a511084f37"
                 },
                 {
                   "id": "instructions-delayed-07",
@@ -71582,7 +71582,7 @@
         {
           "version": "provisos-assessment-v1",
           "locator": "knowledge/provisos-assessment.json",
-          "sha256": "000b85bd20ba221af3eb0b75093385015bf45a92810e339c0e4b08f47c901b8a",
+          "sha256": "35235c7efe13c9d2f66d90c50bbb774754f470b3b917d956e999387352c039af",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -71639,7 +71639,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "3e3a6a69ed4e39b3702976e3ff04db9639e5db09835fed488bfda7d621ad1824"
+                  "sha256": "5c97fee4ba42de67244e464eb5623ee80dcd938b31d21c250eba1dc6fb48a11e"
                 },
                 {
                   "id": "provisos-final-06",
@@ -71648,7 +71648,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "4319120fdc43dd7c815a511596776d2e9e40349bf93a5563be6e7fe01d9997ef"
+                  "sha256": "33ea68e20404347f21d230307f936ee855f5e91cd09c1fbb3353ab083e3ccee0"
                 },
                 {
                   "id": "provisos-final-07",
@@ -71693,7 +71693,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/10"
                   },
-                  "sha256": "f2ad763f6b0d97a46a20a6a2d66f88ae6473f1e3921f15a9da753a529bd56c52"
+                  "sha256": "0b8ddaf32921d24bb751c4124d6217aaf0a4036ad9726e75451dd717e5a5e3b5"
                 },
                 {
                   "id": "provisos-final-12",
@@ -71702,7 +71702,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/11"
                   },
-                  "sha256": "e824df14f0a9d81bf9656d23f5ac090485416b57afcef541eb62eacc7194db17"
+                  "sha256": "b87be2519e88e205b595804471786da369aac9f3d42f5492f86f88b69866a4d6"
                 },
                 {
                   "id": "provisos-final-13",
@@ -71747,7 +71747,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/16"
                   },
-                  "sha256": "55e243127a0db214f0cff4301fa4aef71c2b49c577984b43b3f76545b1652cef"
+                  "sha256": "0b5938261e60f6eec219b4762eeb2c49061bd936ca40221d357d398381b79232"
                 },
                 {
                   "id": "provisos-final-18",
@@ -71756,7 +71756,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/17"
                   },
-                  "sha256": "5897d4d8b3f2b18803573376f60c8cb2e96d5ccaa91d37b36484b0a13ae0f24c"
+                  "sha256": "da1a97b70868557013a562af13168f3984e8b150709aeebd0cc94eb4ac1364c7"
                 },
                 {
                   "id": "provisos-delayed-01",
@@ -71783,7 +71783,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "6897dbe464de76ffb7cab618f7848eb9e1913e53b1f213b9c9b78abe471627f7"
+                  "sha256": "c1bb85541ef3e13df99b53c6c45d296c665718ce017b71df8e4b680ede388a73"
                 },
                 {
                   "id": "provisos-delayed-04",
@@ -71792,7 +71792,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "25c169a05aec70e73e4839ff2d299e8e17a7c07c353e268e293fd42bff126b36"
+                  "sha256": "0fc6aeb191c41c38380ab81192783ef6018549ef48494af90b9acef657cdaebc"
                 },
                 {
                   "id": "provisos-delayed-05",
@@ -71819,7 +71819,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/24"
                   },
-                  "sha256": "6947ab30ba5dca879b188dc1169cb78a8e6c792a45eb805da9ea909f6816bcb4"
+                  "sha256": "2c6c3825d1cdd22cdd464427220601c33bbe73f809830985515083de8ba141b3"
                 },
                 {
                   "id": "provisos-delayed-08",
@@ -71828,7 +71828,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/25"
                   },
-                  "sha256": "9d5ac4ce176ad1c9f7e595c9c39152d4b047121d977834d459119060bf2aed72"
+                  "sha256": "8bd5c5271b54ea9b6efffaf5dbb0f77599550bc324650a9669e7e75ccad42dcc"
                 },
                 {
                   "id": "provisos-delayed-09",
@@ -71855,7 +71855,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/28"
                   },
-                  "sha256": "169517ffad9804cdef10212a033d8a64c52b5c972717476b8f32955591f8847c"
+                  "sha256": "5d43e7ea38b522a9b64ff25c7b398869534651f464364fad63e7e21e6d172c55"
                 },
                 {
                   "id": "provisos-delayed-12",
@@ -71864,7 +71864,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/29"
                   },
-                  "sha256": "3440d9d48f2321ce912cebce550c4357bf5cc58765023415ae41d3aa05f51e7a"
+                  "sha256": "169c371a76095b28108c8008e0bcb6b0d122d8db31cda8dd25049533ce21e9a3"
                 }
               ]
             }
@@ -73425,7 +73425,7 @@
         {
           "version": "efforts-assessment-v1",
           "locator": "knowledge/efforts-assessment.json",
-          "sha256": "eb500dca45abaa64d8a04dd17ca8b078084e4ddeb6bbace8effb2f3295afe309",
+          "sha256": "298f2ad08b63c1dd6a554f77334c7288eb52c6cff22153c96870c5e8fcb285d8",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -73446,7 +73446,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "8b76fb913e499965831e042e1d0e441f1d3c55622914cdf66feee6612863326b"
+                  "sha256": "e866d49fba10a176f34dda96899c22e0246ab9d55389a589e4544d1b36c91a84"
                 },
                 {
                   "id": "efforts-final-02",
@@ -73455,7 +73455,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "96cab62b5d73f3432b9763495d81b9661c67f923498aae3edceefb4ca5664f68"
+                  "sha256": "7ad6ff1aa0d21edec8c52302246d38be41a8ae74d20be51953f4060027e6c6a1"
                 },
                 {
                   "id": "efforts-final-03",
@@ -73464,7 +73464,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "af5e7fcc623a1e06baf36250ed8d6927238bc07c79ea7e702894e44eec7283d3"
+                  "sha256": "01aa9b891218e935807b704aa64a758e231f086a487447dcee79f34637782475"
                 },
                 {
                   "id": "efforts-final-04",
@@ -73473,7 +73473,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "0e7aec78b368d7ce0df21584a3d8b497cf991bdbff78c024a34ce94ba1886c3f"
+                  "sha256": "67756ca5b7b4d08ad9647d3821ce3ba5e5228ef5fce6990af330a8fdd4e76948"
                 },
                 {
                   "id": "efforts-final-05",
@@ -73482,7 +73482,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "96bad24f9a79746f66ac8f349e4406549620c256e84d39f412518dabbfdcba79"
+                  "sha256": "c55f516cfd646c51d714fc473793b26a563dffa88b4edc70b2d18817630b0656"
                 },
                 {
                   "id": "efforts-final-06",
@@ -73491,7 +73491,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "db65c208bf9495a5fbf1946b8b8306d827f85090b10ba3c5db5ef23762de1651"
+                  "sha256": "3191aec250fe46ccce8c84978dde0844672c430b377e7150c0d1d66fc107974a"
                 },
                 {
                   "id": "efforts-final-07",
@@ -73608,7 +73608,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "e1cad01a9059d37bef479a4dad5276f72546df64b0352b670dd8f33ac925ccc6"
+                  "sha256": "c31bfd0436bbd9a2b56554544a65e1963289b24b0b596ed225d0368c8c60a8c4"
                 },
                 {
                   "id": "efforts-delayed-02",
@@ -73617,7 +73617,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "0ba1843b2b3bb6ff34c0e8623a67938ff3295323b258c1ba41234f723e9362b7"
+                  "sha256": "ecd99996533bf92fdc6f8e825849c805170d2ff86cc38260c1a2bd0d15f02539"
                 },
                 {
                   "id": "efforts-delayed-03",
@@ -73626,7 +73626,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "f429dc49c0a9234f416037bdc8f6a256c96c9cc30fa319f56ed4481e013a12bc"
+                  "sha256": "4045d6f533b408eb8e00337d6725336b0a21527a052d52eaf5906af0f280d76b"
                 },
                 {
                   "id": "efforts-delayed-04",
@@ -73635,7 +73635,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "91b50e3bbbdd3e91c33751b6370bdbce6607877c0ab8d5d78cb54d8144eb7146"
+                  "sha256": "9befd407458d4b9be4f87eabfa6fa421d38deffe5b9cf654ab3dacdb3179c6b8"
                 },
                 {
                   "id": "efforts-delayed-05",
@@ -73644,7 +73644,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "f53ca0fb361f501e83c6ab1282cf7ece55b54136b305e33cad57cc84840af7ab"
+                  "sha256": "03b121e4448321f343b08aa4e9e30a190579717f0cada27727ed4c659f4bf5c7"
                 },
                 {
                   "id": "efforts-delayed-06",
@@ -73653,7 +73653,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "5a5424ee4e379cd841fe71d8d28be7d22786b2a6bfe3d2607e9f4a5569232ecf"
+                  "sha256": "6ff89411a92b111c380aad5f01db7206a7c121fee26ea4c96f6f7f9b4a0747b5"
                 },
                 {
                   "id": "efforts-delayed-07",
@@ -75268,7 +75268,7 @@
         {
           "version": "passive-assessment-v1",
           "locator": "knowledge/passive-assessment.json",
-          "sha256": "822ae5bbeb6a3df9836ab46f1efc53158957b32de2c29af100b752bce8496d78",
+          "sha256": "0e5964c96e91ad4574ce095f906f46f22791ffd714a546840653fac565ee4e86",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -75289,7 +75289,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "bd503a93537b34b2a807458b20bf00d70dafb6b3b023e1b03193960d0548f289"
+                  "sha256": "ffd0e845d576441c338d09d68fdc232622b528074f2e8ffb7c98e11c2a363ebd"
                 },
                 {
                   "id": "passive-final-02",
@@ -75298,7 +75298,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "49dba51afff9935173a4e5f6f32adfe8f89fa37bb7954d1ca5a63b483f147543"
+                  "sha256": "37599d9564b90948df231c5bd55ce588239516a7436b6b30f680a653ffc629e1"
                 },
                 {
                   "id": "passive-final-03",
@@ -75307,7 +75307,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "53921bd3a5472a6953e2fe93dfacde77c8afd679e1978768a069dcc359c8f61b"
+                  "sha256": "11e897cf78c98c6848cd1f1f7cd7636786334b563c8ebaaacab2db22bc331563"
                 },
                 {
                   "id": "passive-final-04",
@@ -75316,7 +75316,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "bb6f99a5d4a70a38bef94edb73df6de00da0befc5a009a8a9bccf1ffa7054816"
+                  "sha256": "45cac353870ada67cdc61049b3f7ef8e36de79cbd0e6b2af97fb7c6b91dfe95f"
                 },
                 {
                   "id": "passive-final-05",
@@ -75325,7 +75325,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "c46fe270db521bb9f585f7c3cae7cc9bf4f4ecd486df3983d6d65157066c56e5"
+                  "sha256": "c622a5f875e292540bdaf7378e0edfa819e46fc153af04d5d631965b6ca08ab2"
                 },
                 {
                   "id": "passive-final-06",
@@ -75334,7 +75334,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "bc7ad934354c082e5fd90052f285014d7e6a79d9f8a0b56db856421c99b88f05"
+                  "sha256": "bfd1a42e1839fe1edd4314903efe6cc1b22659f09ff0f3fd394ca55b8c936f1d"
                 },
                 {
                   "id": "passive-final-07",
@@ -75451,7 +75451,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "cd653e0d719d01673f80ca26736e870e09046b3b853df74ba29b763a9aa51017"
+                  "sha256": "02742dfd6c7903066eb03a1185d472700a6cb847b7d866728217cea80f28748d"
                 },
                 {
                   "id": "passive-delayed-02",
@@ -75460,7 +75460,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "10db04d0d93b6d95cafc19ee73be14c24488eacadc89e820f149767dd123409a"
+                  "sha256": "376adeb74c115003fb0be4d5186ec81bbc1864aaa22ef57d5abe2ca02740f72e"
                 },
                 {
                   "id": "passive-delayed-03",
@@ -75469,7 +75469,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "456696fe170f7729781d221c223669670d8eeb082747ce0d0109323890e47576"
+                  "sha256": "7aa4e276610d48680a593c14a892e7623486e387c69caa78621ae83487068f89"
                 },
                 {
                   "id": "passive-delayed-04",
@@ -75478,7 +75478,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "288f968f67ae756cec58961a7a5013e6251f5746bf055186514e87aaa77847e2"
+                  "sha256": "1b1e427b33568df040640f22b81e274c5b2318e6886a26249f1b1f35fade9d78"
                 },
                 {
                   "id": "passive-delayed-05",
@@ -75487,7 +75487,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "4a077507e872e2b3f8e608ccf28795cc722c1cf94cc62f4b30acec9313da7a51"
+                  "sha256": "d5207c2bbc1d2769d1fda3d8cf3d5f8e53bbf5d20913b08d163ec941208a90a1"
                 },
                 {
                   "id": "passive-delayed-06",
@@ -75496,7 +75496,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "8635c2fdecc290058d8954c35985037e1665f1b279386d57e3f6c9e812b81cac"
+                  "sha256": "fa54f745ba3fefe1f076e0bcbf5402ba1b803511d72f82ad8dac1b5957508591"
                 },
                 {
                   "id": "passive-delayed-07",
@@ -77111,7 +77111,7 @@
         {
           "version": "nominalization-assessment-v1",
           "locator": "knowledge/nominalization-assessment.json",
-          "sha256": "9e31a6a78bddda5c60925ff77b5df855eee7c095647880acc91453a8ed4fa450",
+          "sha256": "e8d4b8cc7fa5978961016ad8f853adc4dc160fc3076478988edb58c6eae93159",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -77168,7 +77168,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "b64e887f1c8d00beb267ad41350584612a97cc02b0d7660994e514cd41566044"
+                  "sha256": "8cb51eac511abdba1028149b9af1e633a692602beb8c820156b0068a222829ac"
                 },
                 {
                   "id": "nominalization-final-06",
@@ -77177,7 +77177,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "362d3b855e2c73849fc109d0e379dcbe0ebcafb41c5b1abc41ded7764e49c2c3"
+                  "sha256": "9c3c956b8198f7e7265fcdad1d0b70c71577cf5569ff853ed7df71c4959a0143"
                 },
                 {
                   "id": "nominalization-final-07",
@@ -77222,7 +77222,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/10"
                   },
-                  "sha256": "b6e0be82b73fd97e6f2ab54cd698c633b36068a2cdc98b5f30b734e78403bc92"
+                  "sha256": "1299b668763a62abecb6706f720314577b4091b5fdd415cc5f117b3d2e44f763"
                 },
                 {
                   "id": "nominalization-final-12",
@@ -77231,7 +77231,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/11"
                   },
-                  "sha256": "73ebda8e7043fd58a39830f97d9380ef3916c76249def3292adf1d47d022d3ee"
+                  "sha256": "d5116e501fcbc781af534b12b62ef1e85c3c53d2a34446ecfba9f03d395de1f6"
                 },
                 {
                   "id": "nominalization-final-13",
@@ -77276,7 +77276,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/16"
                   },
-                  "sha256": "469c9ca7e693da3c840a716e5efe970b10d2b33d154264260abb3d70bb7a4235"
+                  "sha256": "180e22847b6219abb7f68aacb89a9706f13a16995c4d15ca2be7c91c6e3583d0"
                 },
                 {
                   "id": "nominalization-final-18",
@@ -77285,7 +77285,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/17"
                   },
-                  "sha256": "9bf4af8e5b1ad5f5eebb0f7e3a437850577648ce289e8b456702b14f04e907a9"
+                  "sha256": "825ad9f1f8c78225a210f2ae09201d4b54d2e9d9f7adf662889a9e06009e2623"
                 },
                 {
                   "id": "nominalization-delayed-01",
@@ -77312,7 +77312,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "5bda72f9132f671b865f2e2a53a104686e4986fc96597fc63d062798ab4ed4c9"
+                  "sha256": "3eb05526fbd2487eac0d82896766f7cd866e4d107f6e5b915760b3eec285386f"
                 },
                 {
                   "id": "nominalization-delayed-04",
@@ -77321,7 +77321,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "ad1d77ef22094fd4e408590f34e381c6a3afd2972f6c3c7247ae0178e54f5d2a"
+                  "sha256": "06734db48cadb89530896dd5223cad7e0d5854d70562f361434948e910ae3b7f"
                 },
                 {
                   "id": "nominalization-delayed-05",
@@ -77348,7 +77348,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/24"
                   },
-                  "sha256": "d6adc10ed3a68f29fd6f7d792d115fc3084f819f14d8392ffe5ceb6a42549817"
+                  "sha256": "88f595fa9fb89cc816fd8c032269cb43223e959e73e77a65c61156c9c89ba998"
                 },
                 {
                   "id": "nominalization-delayed-08",
@@ -77357,7 +77357,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/25"
                   },
-                  "sha256": "50a823c19366dadcf57fdfef973523e99524a70f9cb7066937636ce7d3561501"
+                  "sha256": "f5591b5b233ca8b58ca4e9f02b8c583c1e283ebdf51a26603fd6b1e8c2e9416c"
                 },
                 {
                   "id": "nominalization-delayed-09",
@@ -77384,7 +77384,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/28"
                   },
-                  "sha256": "bf267c3708fbe3eb2f5addac924fff193279df297dc350c8f0abb351a9551bf1"
+                  "sha256": "41d4f8726900fbbd17ff930458238d9d9becb1e8f1e2b66f6801be73cbe5c136"
                 },
                 {
                   "id": "nominalization-delayed-12",
@@ -77393,7 +77393,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/29"
                   },
-                  "sha256": "68e986ef86cedf46dc6943a3906841728e1d30329a6f3ce111604e7d3dd40910"
+                  "sha256": "d8d281df1c2f5d7ec500e47e716d7cec386ce226b96c5189c4480875572b6332"
                 }
               ]
             }
@@ -78954,7 +78954,7 @@
         {
           "version": "causes-assessment-v1",
           "locator": "knowledge/causes-assessment.json",
-          "sha256": "d8c339196f5575bdc955ffa25a0770b4177bd2726fc60a0302205ceb1a771523",
+          "sha256": "a4fa1aafad1d01335ab5bc49cd64ec0b5bdbdfa34fbd2cf6efca66daa2abd4e8",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -78975,7 +78975,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "8d444e72d2eae3757a436de35a6cd1956ba3571dbd305bc09cdf4c7ce6575ce8"
+                  "sha256": "c0ca9787b8847203749113d4bfd31212bded469d491472108abcde65b197dc0d"
                 },
                 {
                   "id": "causes-final-02",
@@ -78984,7 +78984,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "c156805d9070760950d3676bd4630ab832b53c29726cc6197c35fbb2c866d114"
+                  "sha256": "ed8ea9aa249319fb75b78dca699665b750087ed1f72996290d3cdf406f322fbc"
                 },
                 {
                   "id": "causes-final-03",
@@ -78993,7 +78993,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/2"
                   },
-                  "sha256": "fa448a90dde946906c639b3a092f515c5f7845bf11d24c6cc1e39dcef86e9987"
+                  "sha256": "957400a3ffed2819359abe22cf50a5f968f1a207f3bf91fea05f53d1c9fab098"
                 },
                 {
                   "id": "causes-final-04",
@@ -79002,7 +79002,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/3"
                   },
-                  "sha256": "198a9574961edb376041513c4b0ad3837d99c641a574945357c3d135347dadd1"
+                  "sha256": "255d77b6a83fc55d05d04c19ea5efd7813dd4453f09dbc0d354b16e1a5097c8e"
                 },
                 {
                   "id": "causes-final-05",
@@ -79011,7 +79011,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/4"
                   },
-                  "sha256": "4db1c4a53ffe31584ce9f4c5c4f087fa3f6f1fde2dd12c036f619a2b39589680"
+                  "sha256": "b2a4045c2293e7999cdbad0ce28e6865fa1972927f4b5f1012f2c92f850e43ba"
                 },
                 {
                   "id": "causes-final-06",
@@ -79020,7 +79020,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/5"
                   },
-                  "sha256": "b8e2892efd260c86ae6eda14e1d3f5b7e49df3c68fac2bc163ad0e146527a4a5"
+                  "sha256": "674c061c2e083cfe7b883e505a772fcdc5e8196bb4e2f1eb7cc18d3bcfb80101"
                 },
                 {
                   "id": "causes-final-07",
@@ -79137,7 +79137,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "3701aa6cb5120bdc004fd58605ecf39352efceef68a22bed88cf72f798b2b7d5"
+                  "sha256": "af21aaff3302c466f2a4b10af7defcf1b0dc9a5bd294d63f2c9c33b5b9bd34b6"
                 },
                 {
                   "id": "causes-delayed-02",
@@ -79146,7 +79146,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "2db31e8bd7ba8e77030f44ca13cb1a6f7dfd935a679012916f4956be07da86e3"
+                  "sha256": "d0c6d0c4adedbb06ec425b17bf4b68114f5860f27bb904d0792183de45aca5a4"
                 },
                 {
                   "id": "causes-delayed-03",
@@ -79155,7 +79155,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/20"
                   },
-                  "sha256": "8a3f75b219040b111cf36f95c084e5ad07955da485a359523d4dc130fda95b1c"
+                  "sha256": "5d88ec2a48a87a86f6384e8dc7722ea1b7fc51bcfcac03d53ef1d9a9984d0ee9"
                 },
                 {
                   "id": "causes-delayed-04",
@@ -79164,7 +79164,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/21"
                   },
-                  "sha256": "be6c22b988d59b482387c3d89e3fd2f3019a36992a89eb0cd917e57de7af70f7"
+                  "sha256": "afad776078e7598d16d2c1baf5ff31a162e04f69213f78fa699b8fcc4964ed3c"
                 },
                 {
                   "id": "causes-delayed-05",
@@ -79173,7 +79173,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "fa8430a08a1d1dded130c7a5438e8d7c796dec1d3c4b9acc522549d6dc171ca3"
+                  "sha256": "fb1a1a6b03c5ecd26c6a3fce7d1159d2732dc69b2280177e04091ac2427f76ce"
                 },
                 {
                   "id": "causes-delayed-06",
@@ -79182,7 +79182,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "422f6114e21c1fbf493292bb7e7c0326052aa95739d06eb1b17b393069703a2d"
+                  "sha256": "956fe40188e43194fbf85cc169c6c76e5734d0482877d778d22396649f61dfc9"
                 },
                 {
                   "id": "causes-delayed-07",
@@ -80797,7 +80797,7 @@
         {
           "version": "inquiries-assessment-v1",
           "locator": "knowledge/inquiries-assessment.json",
-          "sha256": "5e46d728475235b8e3d23628d53f485d0c39a0ecd67e5c2bd0b135c9ba1e895d",
+          "sha256": "b6efcc27c5dc852d37d6cea6a7efe5576e481ff5308abf179941560edb9e8ec4",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -80818,7 +80818,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/0"
                   },
-                  "sha256": "0878c63be45dfd6b53d42827bf69efd6a0dc37fa2f67d3bb1366dbe0484f721c"
+                  "sha256": "20ebc8b8c3d3d6194c9da276d4135d160b6333c121cebacfaffa7ca766a92cb5"
                 },
                 {
                   "id": "inquiries-final-02",
@@ -80827,7 +80827,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/1"
                   },
-                  "sha256": "dbde671b8c62317e47e57d0f8dabbc43bf374de54737f11fa40e9f88cee26583"
+                  "sha256": "e8b835e01c4b2a58f3f4f81d319c7fdfad599e028c468ba1821e95759c4de0a8"
                 },
                 {
                   "id": "inquiries-final-03",
@@ -80872,7 +80872,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/6"
                   },
-                  "sha256": "bd4817f12708c8d8a66391d46e3826c92fd06d24b6efa9f6fd1a17e641c8ad6f"
+                  "sha256": "e29aabcbe232d1cf440b5fcaf49876a87f1c1736f33dbf83ce20183cb4b2929b"
                 },
                 {
                   "id": "inquiries-final-08",
@@ -80881,7 +80881,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/7"
                   },
-                  "sha256": "6951f1e6dc98e663ad7cac4ab61e89d61ff5aae69b9c0d422d3f6f62ac0e6acf"
+                  "sha256": "aeab78a0c4e5f8d3f5b68d9ecd406d88f29b8a9ce702c3fa3e1781587e658c59"
                 },
                 {
                   "id": "inquiries-final-09",
@@ -80980,7 +80980,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/18"
                   },
-                  "sha256": "4b963800e943da95a77a066a3f47470633a57fbf3a33d07d6807b82b5dd289f4"
+                  "sha256": "823c650de20c32d60bde4443eec54b0bf586de32e4c538c6d875a6afbf38cd44"
                 },
                 {
                   "id": "inquiries-delayed-02",
@@ -80989,7 +80989,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/19"
                   },
-                  "sha256": "fd55136b62c7e71b037e35183c673d80cb9d0bc050311fe153555c41e0f39426"
+                  "sha256": "830c3dfe34e42dfbcf660cb038f4194cb350f675f4ebe7f8d8968870498128f7"
                 },
                 {
                   "id": "inquiries-delayed-03",
@@ -81016,7 +81016,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/22"
                   },
-                  "sha256": "e584d536cccdeab578d917e7ff3a41932bdeee4532b521ae84718e7ec94e885a"
+                  "sha256": "2282916cbf90ec75da5ffb0211e106a35c7571cb6f6542015b02e2f2b47b0b78"
                 },
                 {
                   "id": "inquiries-delayed-06",
@@ -81025,7 +81025,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/23"
                   },
-                  "sha256": "23503578f6280c2cb3cee8b6444d42e594f3e29ecf1cb74bce01ffcf14f4df19"
+                  "sha256": "fb386ccb38f566c7f664ca2f0114a356831a251cf15f0dcfcb324aa8a220d68a"
                 },
                 {
                   "id": "inquiries-delayed-07",
