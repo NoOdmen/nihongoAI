@@ -354,7 +354,7 @@ const transfers = [
     alternate: 'かかりのかたのはなしではしあいはしょうごにはじまるそうです。いりぐちにコーチのうわぎがあるのでもうきたかもしれません。まどがわのせきはあつそうです',
     meanings: [
       /^(?:係の方|かかりのかた)(?:の(?:話|はなし)では|によると)、?(?:試合|しあい)は(?:正午|しょうご|十二時)に(?:始まる|はじまる)そうです$/u,
-      /^(?:入り口|入口|いりぐち)にコーチの(?:上着|うわぎ)が(?:あるので|ありますから)、?(?:コーチは)?もう(?:来た|きた)(?:かもしれません|と(?:思います|おもいます))$/u,
+      /^(?:入り口|入口|いりぐち)(?:のそば)?にコーチの(?:上着|うわぎ)が(?:あるので|ありますから|(?:掛|か)かっているので)、?(?:コーチは)?もう(?:来た|きた|着いた|ついた)(?:かもしれません|と(?:思います|おもいます))$/u,
       /^(?:窓側の席|まどがわのせき)[はが](?:暑|あつ)そうです$/u,
     ],
     swaps: [[0, '係の方', 'コーチ'], [0, '始まるそうです', '始まりそうです'], [0, '正午', '午後'],
@@ -417,6 +417,16 @@ for (const { number, canonical, alternate, meanings, swaps } of transfers) {
     writing(exercise, canonical, ...mutations, ...incomplete, [parts[1], parts[0], ...parts.slice(2)].join('。'));
   });
 }
+
+test('II/2 47 · В переносе косвенная деталь и вывод извлекаются из японского сообщения', () => {
+  const { exercise } = lesson(47).transfer.units[0];
+  assert.match(exercise.prompt, /上着が掛かっています。.*着いたようです/u);
+  assert.doesNotMatch(exercise.prompt, /куртк\p{L}* тренера|тренер (?:уже )?приш[её]л/iu);
+  const { alternate } = transfers.find(({ number }) => number === 47);
+  const answerParts = clauses(alternate);
+  answerParts[1] = 'いりぐちのそばにコーチのうわぎがかかっているのでもうついたかもしれません';
+  writing(exercise, answerParts.join('。'));
+});
 
 const sentences = value => value.split(/[。！？\n]+/u).filter(text => japanese.test(text))
   .map(text => speakingKey(text.replace(/^\s*[ABＡＢ][：:]\s*/u, ''))).filter(text => text.length >= 12);
