@@ -37,6 +37,7 @@ for (const [label, { bank, assets }, advance, present] of [
         const item = bank.get(question.id);
         if (['final', 'delayed'].includes(item.section)) {
           assert.ok(!view().actions.includes('help'));
+          assert.match(view().notice, /80%.*трёх целей.*письменный ответ/u);
           assert.equal(advance(bank, state, { action: 'more' }, time), null);
         }
         ids.push(item.id);
@@ -77,6 +78,9 @@ for (const [label, { bank, assets }, advance, present] of [
     assert.equal(delayed.length, 6);
     assert.ok(delayed.every(id => bank.get(id).section === 'delayed'));
     assert.equal(a.view().stats.mastered, true);
+    assert.match(a.view().description, /письменными заданиями.*трём целям.*итоговой и отложенной проверках/u);
+    assert.match(a.view().description, /слух и речь проверяются отдельно/u);
+    assert.doesNotMatch(a.view().description, /применили все три конструкции/u);
     assert.equal(new Set([...ids, ...final, ...extra, ...delayed]).size, 45);
     assert.ok(!a.view().actions.includes('delayed'));
     assert.ok(a.view().actions.includes('more'));
