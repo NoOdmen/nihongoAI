@@ -8,15 +8,50 @@ import { deepLessonHref, wishesLink } from './wishes.js';
 const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
+const voiceDelayedTopics = new Map([
+  ['n5-wishes-and-purpose', 'N5'],
+  ['n4-requests-help-and-actions', 'N4'],
+]);
+const voiceDelayedMessages = {
+  locked: 'Отложенная проверка откроется через 72 часа после первого верного ответа в учебном блоке.',
+  waiting: 'Отложенная проверка откроется',
+  due: 'Доступны два свежих задания для отложенной проверки.',
+  active: 'Отложенная проверка уже начата.',
+  complete: 'Отложенная проверка пройдена.',
+  exhausted: 'Свежие задания для отложенной проверки закончились.',
+};
+
+export function voiceDelayedHref({ skillId, level, topicId }) {
+  if (!['listening', 'speaking'].includes(skillId) || !voiceDelayedTopics.has(topicId) ||
+      voiceDelayedTopics.get(topicId) !== level) return null;
+  return '#/recovery/' + skillId + '?' + new URLSearchParams({ level, topic: topicId, purpose: 'voice-delayed' });
+}
+
+export function validVoiceDelayed(check) {
+  return Object.hasOwn(voiceDelayedMessages, check?.status) &&
+    (check.dueAt === null && check.status !== 'waiting' ||
+      typeof check.dueAt === 'string' && Number.isFinite(Date.parse(check.dueAt)));
+}
+
+export function voiceDelayedStatus(check, escape, recognitionUnavailable = false) {
+  if (!validVoiceDelayed(check)) return '';
+  const message = check.status === 'due' && recognitionUnavailable
+    ? 'Для устной проверки включите распознавание речи на ПК.' : voiceDelayedMessages[check.status];
+  return `<p class="meta" data-voice-delayed-status="${check.status}">${message}${
+    check.status === 'waiting' ? ` <time datetime="${escape(check.dueAt)}">${escape(timestamp.format(new Date(check.dueAt)))}</time>.` : ''
+  }</p>`;
+}
 
 export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, purpose, sessionReturn,
   profileId, request, escape, feedbackSource, profileChanged, onAnswer }) {
+  const delayedRequested = purpose === 'voice-delayed' &&
+    Boolean(voiceDelayedHref({ skillId, level: preferredLevel, topicId: preferredTopic }));
   const params = new URLSearchParams();
   if (skillId) params.set('skill', skillId);
   if (skillId && preferredTopic && levels.includes(preferredLevel)) {
     params.set('level', preferredLevel);
     params.set('topic', preferredTopic);
-    if (purpose === 'n4-entry') params.set('purpose', purpose);
+    if (purpose === 'n4-entry' || delayedRequested) params.set('purpose', purpose);
   }
   const path = skillId ? 'recovery?' + params : 'recovery';
   const controller = new AbortController();
@@ -30,6 +65,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     `<button class="button ${style}" type="button" data-recovery-action="${action}"${view.busy || view.pending ? ' disabled' : ''}>${label}</button>`;
   const planLink = (style = 'outline') =>
     `<a class="button ${style}" href="${escape(sessionReturn?.() ?? '#/today')}">${sessionReturn ? 'К занятию Sensei' : 'К дневному плану'}</a>`;
+  const isRequestedTopic = topic => topic && topic.id === preferredTopic && topic.level === preferredLevel;
+  const delayedReady = target => isRequestedTopic(target) && target.voiceDelayed?.status === 'due' && target.remaining === 2;
 
   function date(value) {
     return value && Number.isFinite(Date.parse(value))
@@ -91,6 +128,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
 
   function startForm(data, label) {
+    if (delayedRequested) return delayedEntry(data, label);
     if (!data.coveredLevels?.length) return '';
     if (purpose === 'n4-entry' && data.target) {
       if (data.target.entryStatus === 'entry-check-changed') return '<p>Эта проба сейчас не назначена. Продолжите с текущего шага плана.</p>' + planLink('primary');
@@ -110,6 +148,18 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     </form>`;
   }
 
+  function delayedEntry({ target, voice }, label = 'Начать отложенную проверку') {
+    const check = target?.voiceDelayed;
+    const recognitionUnavailable = skillId === 'speaking' && voice?.transcription === false &&
+      check?.status === 'due' && !delayedReady(target);
+    return `${target ? `<p><strong>Тема «${escape(target.title)}» · ${escape(target.level)}</strong></p>` : ''}
+      ${voiceDelayedStatus(check, escape, recognitionUnavailable) || '<p>Отложенная проверка пока недоступна.</p>'}
+      ${delayedReady(target) ? `<form class="recovery-start" data-recovery-form="target">
+        <button class="button primary" type="submit"${view.pending ? ' disabled' : ''}>${label}</button>
+      </form>` : recognitionUnavailable ? actButton('reload', 'Обновить доступность', 'outline') : ''}
+      ${planLink()}`;
+  }
+
   function targetForm(target, textAlternative) {
     const textPractice = recoveryTextPractice(textAlternative);
     const availableAt = date(target.availableAt);
@@ -125,11 +175,13 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   function questionScreen(data) {
     const { question, progress } = data;
-    const textPractice = recoveryTextPractice(data.textAlternative);
-    const prompt = `<p class="meta">${escape(question.level)} · Задание ${progress.answered + 1} из не более чем ${progress.limit}</p>
-      ${progress.answered === 0 && data.startLevel !== data.requestedLevel
+    const delayed = data.purpose === 'voice-delayed';
+    const textPractice = delayed ? '' : recoveryTextPractice(data.textAlternative);
+    const position = delayed ? `${progress.answered + 1} из 2` : `${progress.answered + 1} из не более чем ${progress.limit}`;
+    const prompt = `<p class="meta">${escape(question.level)} · Задание ${position}</p>
+      ${!delayed && progress.answered === 0 && data.startLevel !== data.requestedLevel
         ? `<p class="meta">По вашему выбору ${escape(data.requestedLevel)} первая доступная проба — ${escape(data.startLevel)}.</p>` : ''}
-      ${question.practice ? '<p class="meta">Повторная практика</p>' : ''}
+      ${!delayed && question.practice ? '<p class="meta">Повторная практика</p>' : ''}
       <p class="question-prompt" id="recovery-prompt">${escape(question.prompt)}</p>`;
     if (skillId === 'speaking' || question.spoken) return `${prompt}${speakingNote}
       ${view.pending ? '' : '<div class="recovery-speaking"></div>'}
@@ -143,7 +195,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       : `<label class="answer-label" for="recovery-answer">Ваш ответ</label>
         <input id="recovery-answer" name="answer" autocomplete="off" maxlength="240" required value="${escape(view.draft)}">`;
     return `${prompt}
-      ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
+      ${!delayed && question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
       ${requiresAudio && !view.pending ? '<div class="recovery-audio"></div>' : ''}
       <form data-recovery-form="answer" aria-labelledby="recovery-prompt">
         <fieldset class="lesson-route-fields"${view.pending ? ' disabled' : ''}>
@@ -157,7 +209,14 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       </form>`;
   }
 
-  function feedbackScreen({ feedback, question, textAlternative }) {
+  function feedbackScreen({ feedback, question, textAlternative, purpose: feedbackPurpose, progress }) {
+    if (feedbackPurpose === 'voice-delayed') {
+      const message = feedback.skipReason === 'recognition' ? 'Расшифровка отклонена.' :
+        feedback.status === 'skipped' ? 'Задание пропущено.' :
+          feedback.status === 'review' ? 'Отметка сохранена для сверки без зачёта.' : 'Ответ сохранён.';
+      return `<p class="meta">Задание ${progress.answered} из 2</p><p>${message}</p>
+        <div class="actions">${actButton('advance', progress.answered === 2 ? 'Показать итог' : 'Следующее задание')}</div>`;
+    }
     const spoken = skillId === 'speaking' || question?.spoken;
     const speechReview = spoken && feedback.status === 'review';
     const label = feedback.skipReason === 'recognition' ? 'Расшифровка отклонена' :
@@ -224,6 +283,14 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   function resultScreen(data) {
     const result = data.result;
+    if (result.purpose === 'voice-delayed') {
+      const passed = result.voiceDelayedOutcome === 'passed';
+      const actions = !delayedRequested ? startForm(data, 'Начать обычную проверку') :
+        passed ? planLink() : delayedEntry(data, 'Начать повторную проверку');
+      return `<p><strong>${passed ? 'Отложенная проверка пройдена' : 'Отложенная проверка пока не пройдена'}</strong></p>
+        <p>Для зачёта нужны два верных ответа в одной проверке.${skillId === 'speaking' ? ' Произношение не оценивалось.' : ''}</p>
+        ${actions}`;
+    }
     if (view.finishedEntry) return `<p><strong>${escape(status(result))}</strong></p>
       <p>План предложит следующий шаг по результату этой пробы.</p>${planLink('primary')}`;
     const hasContinuation = result.recommendedBlocks?.some(block => block.reason === 'continue');
@@ -247,7 +314,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       ${topics('Предпосылки, которые стоит проверить', result.prerequisiteTopics)}
       ${topics('Темы без результата', result.uncheckedTopics)}
       ${topics('Темы без диагностических заданий', data.uncoveredTopics)}
-      ${startForm(data, 'Проверить ещё раз')}`;
+      ${startForm(data, delayedRequested ? 'Начать отложенную проверку' : 'Проверить ещё раз')}`;
   }
 
   function reviewAnswers(result) {
@@ -265,13 +332,22 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     const review = bands?.reduce((total, band) => total + (band.review ?? 0), 0);
     const details = bands?.length ? ' · Диапазоны ' + bands.map(({ level }) => level).join(', ') +
       ' · Пропущено ' + bands.reduce((total, { skipped }) => total + (skipped ?? 0), 0) : '';
-    return `<li>${date(result.completedAt)} · ${escape(status(result) + details)}
+    const delayedLabel = result.voiceDelayedOutcome === 'passed' ? 'Отложенная проверка пройдена' : 'Отложенная проверка не пройдена';
+    const label = result.purpose === 'voice-delayed' ? delayedLabel +
+      (result.targetTopic ? ' · Тема «' + result.targetTopic.title + '»' : '') : status(result);
+    return `<li>${date(result.completedAt)} · ${escape(label + details)}
       ${review ? ` · Нужна сверка ${escape(String(review))}` : ''}
       ${recognition ? ` · Расшифровка отклонена ${recognition}` : ''}${reviewAnswers(result)}</li>`;
   }
 
   function skillScreen(data) {
-    const title = data.availableAt ? 'Пауза перед проверкой' : {
+    const active = ['question', 'feedback'].includes(data.step);
+    const targetStatus = data.target?.voiceDelayed?.status;
+    const sameDelayedResult = data.result?.purpose === 'voice-delayed' && isRequestedTopic(data.result.targetTopic) &&
+      (data.result.voiceDelayedOutcome === 'passed' ? targetStatus === 'complete' : ['due', 'exhausted'].includes(targetStatus));
+    const showDelayedPreview = delayedRequested && !active && !sameDelayedResult;
+    const delayed = active ? data.purpose === 'voice-delayed' : data.result?.purpose === 'voice-delayed';
+    const title = delayed || showDelayedPreview ? 'Отложенная проверка' : data.availableAt ? 'Пауза перед проверкой' : {
       intro: 'Начать проверку', unavailable: 'Доступность заданий', question: 'Проверочное задание',
       feedback: 'Результат задания', complete: 'Результаты проверки',
     }[data.step];
@@ -281,6 +357,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         <div class="actions">${actButton('reload', 'Проверить доступность', 'outline')}</div>`
       : questionScreen(data);
     else if (data.step === 'feedback') panel = feedbackScreen(data);
+    else if (showDelayedPreview) panel = delayedEntry(data);
     else if (data.step === 'complete') panel = resultScreen(data);
     else panel = `${data.coveredLevels.length
       ? `<p>Для этого навыка есть задания ${escape(data.coveredLevels.join(', '))}.</p>`
@@ -291,18 +368,20 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     return `<a class="text-link back" href="#/recovery">Все навыки</a>
       <section class="recovery-panel narrow" aria-labelledby="recovery-step">
         <h2 id="recovery-step" tabindex="-1">${escape(title)} · ${escape(data.title)}</h2>
+        ${delayedRequested && active && !(delayed && isRequestedTopic(data.targetTopic))
+          ? '<p class="meta">Закончите текущую проверку, чтобы открыть отложенную.</p>' : ''}
         ${['question', 'feedback'].includes(data.step) && data.targetTopic
           ? `<p class="meta">Тема «${escape(data.targetTopic.title)}» · ${escape(data.targetTopic.level)}</p>` : ''}
         ${['question', 'feedback'].includes(data.step) && data.target && data.target.id !== data.targetTopic?.id
           ? `<p class="meta">После текущей проверки можно выбрать тему «${escape(data.target.title)}».</p>` : ''}
         ${panel}
-        ${['intro', 'complete', 'feedback'].includes(data.step)
+        ${!delayed && !delayedRequested && ['intro', 'complete', 'feedback'].includes(data.step)
           ? [data.targetTopic?.id, data.target?.id, data.result?.targetTopic?.id].filter(id => deepLessonHref(id)).slice(0, 1)
             .map(id => `<div class="actions">${wishesLink('outline', id, sessionReturn)}</div>`).join('') : ''}
         ${data.uncoveredLevels?.length && ['intro', 'complete'].includes(data.step)
           ? `<p class="meta">Задания ещё готовятся для ${escape(data.uncoveredLevels.join(', '))}.</p>` : ''}
       </section>
-      ${data.history?.length ? `<details class="recovery-history narrow">
+      ${!(delayed && active) && data.history?.length ? `<details class="recovery-history narrow">
         <summary>История проверок</summary>
         <ol>${data.history.map(historyEntry).join('')}</ol>
       </details>` : ''}`;
@@ -381,6 +460,21 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         (data.availableAt !== undefined && (data.step !== 'question' || !Number.isFinite(Date.parse(data.availableAt)))) ||
         (data.result?.targetTopic != null && !validTopic(data.result.targetTopic))) {
       throw new Error('Сервер вернул неполные данные о теме диагностики.');
+    }
+    if (data.target?.voiceDelayed != null && (!validVoiceDelayed(data.target.voiceDelayed) ||
+        !voiceDelayedHref({ skillId, level: data.target.level, topicId: data.target.id }) ||
+        ![0, 2].includes(data.target.remaining) || data.target.remaining === 2 && data.target.voiceDelayed.status !== 'due')) {
+      throw new Error('Сервер вернул неполные данные отложенной проверки.');
+    }
+    if (data.purpose === 'voice-delayed' && ['question', 'feedback'].includes(data.step) &&
+        (!voiceDelayedHref({ skillId, level: data.targetTopic?.level, topicId: data.targetTopic?.id }) ||
+          data.progress?.limit !== 2 || !Number.isSafeInteger(data.progress.answered) ||
+          data.progress.answered < (data.step === 'question' ? 0 : 1) ||
+          data.progress.answered > (data.step === 'question' ? 1 : 2))) {
+      throw new Error('Сервер вернул неполные данные текущего шага отложенной проверки.');
+    }
+    if (data.result?.purpose === 'voice-delayed' && !['passed', 'failed'].includes(data.result.voiceDelayedOutcome)) {
+      throw new Error('Сервер вернул неполный итог отложенной проверки.');
     }
     return data;
   }
@@ -480,10 +574,17 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     if (!form) return;
     event.preventDefault();
     const values = new FormData(event.target);
-    if (form === 'start') void send('start', { level: values.get('level') });
+    if (form === 'start') {
+      if (!delayedRequested) void send('start', { level: values.get('level') });
+    }
     else if (form === 'target') {
-      const { target } = view.data;
-      if (target?.remaining) void send('start', { level: target.level, topicId: target.id, ...(purpose ? { purpose } : {}) });
+      const { target, step } = view.data;
+      if (delayedRequested) {
+        if (!['question', 'feedback'].includes(step) && delayedReady(target)) {
+          void send('start', { level: target.level, topicId: target.id, purpose });
+        }
+      } else if (target?.remaining) void send('start', { level: target.level, topicId: target.id,
+        ...(purpose === 'n4-entry' ? { purpose } : {}) });
     }
     else {
       view.draft = String(values.get('answer') ?? '');

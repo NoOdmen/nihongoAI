@@ -4,6 +4,7 @@ import { mountAnswerTimer } from './answer-timer.js';
 import { preparationOrigin, readSenseiBudget, senseiSessionHref, studyStep, withSenseiBudget } from './sensei-session.js';
 import { deepLessonHref, wishesLink } from './wishes.js';
 import { lessonText, lessonVocabulary } from './lesson-sound.js';
+import { validVoiceDelayed, voiceDelayedHref, voiceDelayedStatus } from './recovery.js';
 
 const feedbackLabels = {
   correct: 'Верно',
@@ -317,6 +318,20 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       </div>`}`;
   }
 
+  function voiceDelayedNotice(data) {
+    const check = data.voiceDelayed;
+    if (!check) return '';
+    const recognitionUnavailable = check.status === 'due' && data.block.skillId === 'speaking' && data.voice?.transcription === false;
+    const status = voiceDelayedStatus(check, escape, recognitionUnavailable);
+    if (!['due', 'active'].includes(check.status) || view.busy || view.pending) return status;
+    const link = voiceDelayedHref(data.block);
+    const session = sessionReturn?.();
+    const budget = session && readSenseiBudget(new URLSearchParams(session.split('?')[1]));
+    const href = budget ? withSenseiBudget(link, { ...budget, step: undefined }) : link;
+    return `${status}<div class="actions"><a class="button outline" data-open-voice-delayed href="${escape(href)}">${check.status === 'active'
+      ? 'Продолжить отложенную проверку' : recognitionUnavailable ? 'Условия отложенной проверки' : 'Открыть отложенную проверку'}</a></div>`;
+  }
+
   function render(focus) {
     if (!current()) return;
     answerTimer?.close();
@@ -344,7 +359,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         <p class="meta">${escape(block.level)} · ${label(block.topicTitle)}${data.route ? ` · Блок ${data.route.position} из ${data.route.total}` : ''}</p>
         <h2 tabindex="-1" id="recovery-practice-title">${label(block.title)}</h2>
         ${data.route?.speakingPending ? '<p class="meta">Распознавание речи недоступно. Говорение по этой теме ещё предстоит проверить.</p>' : ''}
-        ${screen}${error}
+        ${screen}${error}${voiceDelayedNotice(data)}
         ${deepLessonHref(block.topicId) && view.stage === 'result' &&
           !finalLink(data) && !(fromCourse && !sessionReturn && !entryPractice && data.route?.next?.step?.practice)
           ? `<div class="actions">${wishesLink('outline', block.topicId, sessionReturn, fromCourse ? sourceHash : undefined)}</div>` : ''}
@@ -412,6 +427,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         !['locked', 'waiting', 'due', 'complete'].includes(delayedCheck.status) ||
         delayedCheck.status === 'waiting' && !Number.isFinite(Date.parse(delayedCheck.dueAt)))) {
       throw new Error('Сервер вернул неполные данные отложенной проверки.');
+    }
+    if (data.voiceDelayed != null && (!voiceDelayedHref(data.block) || !validVoiceDelayed(data.voiceDelayed))) {
+      throw new Error('Сервер вернул неполные данные отложенной проверки слуха или речи.');
     }
     const { route } = data;
     const invalidLink = item => item && (typeof item.id !== 'string' || typeof item.title !== 'string');
