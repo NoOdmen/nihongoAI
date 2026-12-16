@@ -1238,8 +1238,9 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const notice = continuation?.atCourseEnd ? continuation : ordinary;
   const entryNotice = ['entry-check-exhausted', 'course-gap', 'course-end', 'course-follow-up'].includes(notice?.kind)
     ? notice : undefined;
+  const scheduleTime = new Date();
   const transfers = (useTodayQueue || continuation?.atCourseEnd) && progress.transferStatus
-    ? currentTransferSchedule() : undefined;
+    ? currentTransferSchedule(scheduleTime) : undefined;
   const contrast = !reviewOnly && progress.particlePractice?.getView(new Date());
   const pendingContrast = contrast && contrast.step !== 'unavailable' &&
     (contrast.step !== 'complete' || contrast.actions.includes('start'));
@@ -1259,6 +1260,10 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const plan = buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep, entryNotice, automaticCourse, reviewOnly,
     guidedLessonIds: [...lessonRoutes.keys()] });
+  if (mode === 'today') {
+    const voiceChecks = availableVoiceChecks(scheduleTime);
+    if (voiceChecks) plan.voiceChecks = voiceChecks;
+  }
   if (pendingContrast && !plan.steps.some(step => step.kind === 'particle-practice') &&
       plan.nextRecovery?.kind !== 'particle-practice') {
     plan.optionalContrast = { kind: 'particle-practice', paused: contrast.step === 'paused',
@@ -2430,6 +2435,31 @@ function delayedVoiceOptions(topicId, skillId, now) {
     pastPairs: progress.recoveryProgress.voiceDelayedPairs(skillId, topicId) };
 }
 
+function voiceCheckStatus(topicId, skillId, level, now) {
+  if (!isVoiceDelayedScope(skillId, level, topicId)) return;
+  const options = delayedVoiceOptions(topicId, skillId, now);
+  const check = options && getVoiceDelayedStatus(recoveryBank, options);
+  if (check?.status === 'due' && ['question', 'feedback'].includes(progress.recoveryProgress.getLatest(skillId)?.state.step)) {
+    return { ...check, pendingCheck: true };
+  }
+  if (check && check.status !== 'locked') return check;
+}
+
+function availableVoiceChecks(now) {
+  if (!progress.recoveryProgress || !progress.recoveryPracticeProgress) return;
+  const checks = [];
+  for (const { id: topicId, title, level } of recoveryBank.topics.values()) {
+    for (const skillId of ['listening', 'speaking']) {
+      const check = voiceCheckStatus(topicId, skillId, level, now);
+      if (!check || check.pendingCheck || !['active', 'due'].includes(check.status)) continue;
+      checks.push({ topicId, title, level, skillId, ...check,
+        ...(skillId === 'speaking' && !voiceAvailability.transcription ? { unavailable: true } : {}) });
+    }
+  }
+  if (checks.length) return checks.sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') ||
+    Number(Boolean(a.unavailable)) - Number(Boolean(b.unavailable)) || String(a.dueAt).localeCompare(String(b.dueAt)));
+}
+
 function delayedVoicePreview(topic, skillId, now, step) {
   const { id, title, level } = topic;
   const options = delayedVoiceOptions(id, skillId, now);
@@ -2973,15 +3003,7 @@ function localN5Workload(request) {
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
       getEvidence, now, probeEligibility: recoveryProbeEligibility, practiceForError: practiceForRecoveryError,
       getPractice: block => practice.latest(block.id, block.version, { includeVoiceReview: false }),
-      getVoiceDelayed(topicId, skillId) {
-        if (!isVoiceDelayedScope(skillId, level.id, topicId)) return;
-        const options = delayedVoiceOptions(topicId, skillId, now);
-        const check = options && getVoiceDelayedStatus(recoveryBank, options);
-        if (check?.status === 'due' && ['question', 'feedback'].includes(diagnostics.getLatest(skillId)?.state.step)) {
-          return { ...check, pendingCheck: true };
-        }
-        if (check && check.status !== 'locked') return check;
-      },
+      getVoiceDelayed: (topicId, skillId) => voiceCheckStatus(topicId, skillId, level.id, now),
       voiceAvailable: voiceAvailability.transcription,
       dueCards: progress.listCards().summary.due,
       pace: pace.periods[30],
@@ -3257,11 +3279,14 @@ async function localTransfers(request) {
   const context = attemptContext([profileId, 'transfers', version]);
   if (request.method === 'GET') {
     return progress.readSnapshot(() => {
-      const rows = currentTransferSchedule();
+      const now = new Date();
+      const rows = currentTransferSchedule(now);
+      const voiceChecks = availableVoiceChecks(now);
       const units = rows.filter(item => item.status === 'due').map(publicTransferUnit);
       const attemptRevisions = Object.fromEntries(units.flatMap(unit =>
         unit.exercises.map(({ id }) => [id, transferRevision(id)])));
-      return { profileId, version, attemptContext: context, attemptRevisions, solvedIds: solvedTransfers(rows), schedule: rows, units };
+      return { profileId, version, attemptContext: context, attemptRevisions, solvedIds: solvedTransfers(rows), schedule: rows, units,
+        ...(voiceChecks && { voiceChecks }) };
     });
   }
   const input = await readSupplementalInput(request, profileId, version);

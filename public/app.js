@@ -1239,6 +1239,23 @@ function planStepLink(action, primary = false) {
     ${coursePracticeLink(action.courseHref, escape)}` : '';
 }
 
+function voiceCheckLinks(checks, visible = []) {
+  if (!Array.isArray(checks)) return '';
+  const items = checks.flatMap(check => {
+    const href = check && voiceDelayedHref(check);
+    if (!href || !['active', 'due'].includes(check.status) || visible.includes(href)) return [];
+    const caption = check.skillId === 'listening' ? 'Аудирование' : 'Говорение';
+    const label = caption + ' · ' + check.title;
+    if (check.unavailable && check.status !== 'active') {
+      return ['<li>' + escape(label) + ' · Включите распознавание речи на ПК.</li>'];
+    }
+    const action = check.status === 'active' ? 'Продолжить' : 'Открыть';
+    return [`<li><a class="text-link" href="${escape(href)}">${action} · ${escape(label)}</a></li>`];
+  });
+  return items.length ? `<section data-voice-checks><h3>Отложенные проверки слуха и речи</h3>
+    <ul class="coverage-skill-list">${items.join('')}</ul></section>` : '';
+}
+
 function planContent(active) {
   if (!active.data) {
     if (!active.retry) return '<p role="status">Загружаем план занятия…</p>';
@@ -1297,6 +1314,7 @@ function planContent(active) {
       ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
     ${optionalCards ? `<p><a class="text-link" href="${escape(optionalCards.href)}">Дополнительно · Новые карточки (${format(active.data.optionalCards.limit)})</a></p>` : ''}
   </section>
+  ${today && active.data.voiceChecks ? voiceCheckLinks(active.data.voiceChecks, [firstAction?.href, recoveryLink?.href]) : ''}
   ${today ? preparationLinks(active.data.preparations, [firstAction?.preparationTopicId, recoveryLink?.preparationTopicId]) +
     practicePanels(active.data, escape, false, undefined, firstAction?.practicePage ?? recoveryLink?.practicePage) : ''}
   ${recoveryLink ? recoveryHasOwnPage
@@ -1308,10 +1326,10 @@ function planContent(active) {
     <dl class="card-counts">
       <div><dt>Задания с ошибками</dt><dd>${format(deferred.errors)}</dd></div>
       <div><dt>Доступные карточки</dt><dd>${format(deferred.cards)}</dd></div>
-      ${today && typeof deferred.transfers === 'number' ? `<div><dt>Отложенные проверки</dt><dd>${format(deferred.transfers)}</dd></div>` : ''}
+      ${today && typeof deferred.transfers === 'number' ? `<div><dt>${active.data.voiceChecks ? 'Другие отложенные проверки' : 'Отложенные проверки'}</dt><dd>${format(deferred.transfers)}</dd></div>` : ''}
     </dl>
     ${nextDueAt ? `<p>Ближайший срок повторения ${cardTime(nextDueAt)}.</p>` : ''}
-    ${transfers ? `<p>Отложенных проверок доступно ${format(transfers.due)}.${transfers.nextDueAt ?
+    ${transfers ? `<p>${active.data.voiceChecks ? 'Других отложенных проверок доступно' : 'Отложенных проверок доступно'} ${format(transfers.due)}.${transfers.nextDueAt ?
       ` Ближайшая откроется ${cardTime(transfers.nextDueAt)}.` : ''}</p>` : ''}
     ${today && active.profileId ? button('#/transfers', 'Все отложенные проверки', 'outline') : ''}
   </section>`;
@@ -3089,7 +3107,8 @@ function transferScheduleList(active) {
   const available = new Map(units.map(unit => [unit.id, unit]));
   const solved = active.workspace.solved;
   const due = schedule.some(item => item.status === 'due' && !solved.has(item.exerciseId));
-  return `${due ? '' : '<p role="status">На сегодня отложенных проверок нет.</p>'}
+  const voice = voiceCheckLinks(active.data.voiceChecks);
+  return `${voice}${due || voice ? '' : '<p role="status">На сегодня отложенных проверок нет.</p>'}
     ${schedule.some(item => item.status === 'locked' && !item.recoveryTransfer) ? '<p class="meta">Сначала пройдите урок. Проверка откроется через три дня.</p>' : ''}
     <ul class="foundation-units" id="transfer-schedule">${schedule.map(item => {
     const status = item.status === 'due' && solved.has(item.exerciseId) ? 'complete' : item.status;

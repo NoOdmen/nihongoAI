@@ -260,12 +260,22 @@ test('Через 72 часа открывается отдельная пара 
     // An actual written request is a separate skill. It must not start the speaking timer.
     const writing = { ...speaking14, skillId: 'writing', blockId: 'practice-n4-minna-14-writing',
       practice: 'recovery-practice?block=practice-n4-minna-14-writing' };
+    // Make the normal thematic writing check due at the same time as the speaking pair.
+    for (const skill of ['grammar', 'reading']) {
+      const file = 'recovery-n4-minna-14-' + skill + '.json';
+      const [base] = JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8')).blocks;
+      blocks.set(base.id, base);
+      await train({ ...speaking14, skillId: skill, blockId: base.id, practice: 'recovery-practice?block=' + base.id });
+    }
     const written = await api(writing.practice);
     const savedWriting = await api('recovery-practice', {
       ...practiceBinding(written), profileId: written.profileId, version: written.block.version,
       exerciseId: written.block.exercise.id, blockId: writing.blockId, requestId: randomUUID(), answer: '袋を開けてください。',
     });
     assert.equal(savedWriting.feedback.status, 'correct');
+    assert.equal(savedWriting.delayedCheck.status, 'waiting');
+    assert.equal(savedWriting.delayedCheck.dueAt, new Date(due).toISOString());
+    const today = () => api('study-plan?mode=today');
     await schedule(speaking14, 'locked');
     assert.equal((await projected(speaking14)).voiceDelayed, undefined);
     const writtenSkill = await projected(writing);
@@ -286,6 +296,7 @@ test('Через 72 часа открывается отдельная пара 
 
     await setTime(due - 1);
     await checkPlan(speaking14, 'waiting', due);
+    assert.equal((await today()).voiceChecks, undefined);
     const tooSoon = await schedule(listening13, 'waiting', due);
     await start(listening13, tooSoon, 409);
     await setTime(due);
@@ -294,6 +305,16 @@ test('Через 72 часа открывается отдельная пара 
     await schedule(speaking14, 'due', due);
     await checkPlan(speaking14, 'due', due);
     await checkPlan(listening13, 'due', due);
+    const simultaneous = await today();
+    assert.equal(simultaneous.transfers.due, 1);
+    assert.deepEqual((await api('transfers')).voiceChecks, simultaneous.voiceChecks);
+    assert.deepEqual(simultaneous.voiceChecks.map(item => [item.skillId, item.topicId, item.status]).sort(),
+      [['listening', listening13.topicId, 'due'], ['speaking', speaking14.topicId, 'due']]);
+    for (const item of simultaneous.voiceChecks) {
+      assertHidden(item);
+      assert.equal(item.dueAt, new Date(due).toISOString());
+      assert.equal(Object.hasOwn(item, 'questionIds'), false);
+    }
     await checkPlan(listening14, 'waiting', due + hour);
     const ordinary = await api(listening13.ordinary);
     assert.equal(ordinary.target.remaining, originalOrdinary.target.remaining);
@@ -331,6 +352,10 @@ test('Через 72 часа открывается отдельная пара 
     const otherScope = await api(listening14.delayed);
     assert.deepEqual(otherScope.target.voiceDelayed, { status: 'due', dueAt: new Date(due + hour).toISOString() });
     assert.equal(otherScope.target.remaining, 0);
+    const pending = await today();
+    assert.equal(pending.voiceChecks.some(item => item.skillId === 'listening' && item.topicId === listening14.topicId), false);
+    assert.equal(pending.voiceChecks[0].status, 'active');
+    assert.equal(pending.voiceChecks[0].topicId, listening13.topicId);
     assert.deepEqual((await projected(listening14)).voiceDelayed, { ...otherScope.target.voiceDelayed, pendingCheck: true });
     for (const interrupted of [otherScope, await api(listening13.ordinary), await api('recovery?skill=listening')]) {
       assert.equal(interrupted.step, 'resume');
@@ -410,6 +435,9 @@ test('Через 72 часа открывается отдельная пара 
     completed(await speakCorrectly(await speakCorrectly(secondVoice, 3), 4), 'passed', ['correct', 'correct']);
     await schedule(speaking14, 'complete', due);
     await checkPlan(speaking14, 'complete', due);
+    const finished = await today();
+    assert.equal(finished.voiceChecks, undefined);
+    assert.equal(finished.transfers.due, 1);
     await checkPlan(listening14, 'exhausted', due + hour);
     assert.deepEqual(await projected(writing), writtenSkill);
     await schedule(speaking13, 'locked');

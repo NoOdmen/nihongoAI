@@ -295,6 +295,13 @@ try {
   await recoveryPanel(desktop).getByRole('button', { name: 'Проверить эту тему', exact: true }).waitFor();
   assert.equal(await recoveryPanel(desktop).getByRole('button', { name: 'Начать отложенную проверку', exact: true }).count(), 0);
 
+  await phone.goto(server.url + '/#/today');
+  const todayLink = phone.locator('#plan [data-voice-checks] a');
+  await layout(phone, todayLink);
+  assert.equal(await phone.locator('[data-today-primary]').count(), 1);
+  assert.equal(await phone.locator('#plan a[href="' + lesson13.delayedHash + '"]').count(), 1);
+  const fromToday = await follow(phone, todayLink, lesson13.delayedHash, lesson13.delayedPath);
+  assert.equal(fromToday.target.voiceDelayed.status, 'due');
   const due = await delayedProgress(desktop, lesson13, 'due', true);
   const dueEntry = await follow(desktop, due, lesson13.delayedHash, lesson13.delayedPath);
   assert.equal(dueEntry.target.voiceDelayed.status, 'due');
@@ -302,6 +309,13 @@ try {
   const firstProbe = probes.get(lesson13.ids[0]);
   const secondProbe = probes.get(lesson13.ids[1]);
   await question(desktop, lesson13, first, firstProbe, 1);
+  await phone.goto(server.url + '/#/transfers');
+  const outstanding = phone.locator('[data-voice-checks] a');
+  await layout(phone, outstanding);
+  assert.match(await outstanding.innerText(), /Продолжить/u);
+  assert.equal(await phone.getByText('На сегодня отложенных проверок нет.', { exact: true }).count(), 0);
+  const continued = await follow(phone, outstanding, lesson13.delayedHash, lesson13.delayedPath);
+  assert.deepEqual(position(continued), position(first));
   const active = await delayedProgress(phone, lesson13, 'active');
   const same = await follow(phone, active, lesson13.delayedHash, lesson13.delayedPath);
   assert.deepEqual(position(same), position(first));
@@ -336,6 +350,9 @@ try {
   assert.equal(await delayedLink(desktop).count(), 0);
 
   await delayedProgress(phone, lesson13, 'complete', true);
+  await phone.goto(server.url + '/#/today');
+  await phone.locator('#plan [data-today-primary]').waitFor();
+  assert.equal(await phone.locator('#plan a[href="' + lesson13.delayedHash + '"]').count(), 0);
   // The N4 clip is the authored two-speaker dialogue; exercise it on the narrow screen.
   const secondOpenedAt = openedAt + delay;
   await train(phone, lesson14, trainingExercise(lesson14), secondOpenedAt);
