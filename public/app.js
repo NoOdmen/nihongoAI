@@ -1297,7 +1297,7 @@ function planContent(active) {
       ${today && typeof deferred.transfers === 'number' ? `<div><dt>Отложенные проверки</dt><dd>${format(deferred.transfers)}</dd></div>` : ''}
     </dl>
     ${nextDueAt ? `<p>Ближайший срок повторения ${cardTime(nextDueAt)}.</p>` : ''}
-    ${today && transfers ? `<p>Отложенных проверок доступно ${format(transfers.due)}.${transfers.nextDueAt ?
+    ${transfers ? `<p>Отложенных проверок доступно ${format(transfers.due)}.${transfers.nextDueAt ?
       ` Ближайшая откроется ${cardTime(transfers.nextDueAt)}.` : ''}</p>` : ''}
     ${today && active.profileId ? button('#/transfers', 'Все отложенные проверки', 'outline') : ''}
   </section>`;
