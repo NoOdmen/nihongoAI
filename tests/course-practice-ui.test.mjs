@@ -187,8 +187,8 @@ test('Общий экран восстанавливает только пров
     assert.equal(scope.route.courseHref, action.courseHref);
     assert.equal(scope.route.practiceTopic.topicId, step.topicId);
     const markup = scope.wishesPage(scope.route.practiceTopic.title);
-    assert.ok(markup.indexOf('data-course-practice-continue') < markup.indexOf('id="wishes"'));
-    assert.ok(markup.includes('href="' + escape(action.courseHref) + '">Продолжить курс</a>'));
+    assert.ok(markup.includes('id="wishes"'));
+    assert.doesNotMatch(markup, /К восстановлению/u);
 
     const [other, otherPage] = practiceCases[(index + 1) % practiceCases.length];
     assert.deepEqual(studyStep({ ...step, practice: { page: otherPage, phase: 'question', action: 'resume' } }, course),

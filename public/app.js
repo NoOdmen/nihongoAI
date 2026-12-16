@@ -2224,7 +2224,6 @@ function preparationLinks(items, hiddenTopics = [], budget) {
 function wishesPage(title) {
   return `${route.sessionBudget || route.courseHref ? '' : '<a class="text-link back" href="#/recovery">К восстановлению</a>'}
     <header class="page-heading"><h1 tabindex="-1">${escape(title)}</h1></header>
-    ${route.courseHref ? `<div class="actions">${coursePracticeLink(route.courseHref, escape)}</div>` : ''}
     <section id="wishes" class="lesson-route-panel" aria-label="Практика по теме"><p role="status">Загружаем занятие…</p></section>`;
 }
 
@@ -2725,7 +2724,7 @@ function render(focus = true) {
     const acceptsBlock = block => topic?.blocks?.includes(block);
     const returnHref = practiceResumeHref(page, location.hash, acceptsBlock, budget);
     closeWishes = mountWishes(main.querySelector('#wishes'), {
-      topicId, budget, courseFinal: route.courseFinal,
+      topicId, budget, courseFinal: route.courseFinal, courseHref: route.courseHref,
       onAnswer: route.courseFinal && sessionBudget
         ? (id, remaining) => recordSessionAnswer(sessionBudget, sessionProfile, id, remaining) : undefined,
       onRemaining(remaining, spent, cap) {

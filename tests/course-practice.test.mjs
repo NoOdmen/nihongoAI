@@ -45,9 +45,9 @@ test('Оба урока предлагают углублённую практи
       ['intro', ['start'], 'start'],
       ['question', ['answer', 'help', 'skip'], 'resume'],
       ['feedback', ['next'], 'resume'],
-      ['summary', ['test', 'more', 'review'], 'test'],
       ['summary', ['more', 'review'], 'more', { failedFinal: true, canRetryFinal: true }],
       ['summary', ['review'], 'review', { failedFinal: true, canRetryFinal: true }],
+      ['question', ['answer', 'skip'], 'resume', { activeFinal: true }],
       ['question', ['answer', 'skip'], 'resume', { failedFinal: true, canRetryFinal: false }],
     ]) {
       assert.deepEqual(withCoursePractice(step, { ...options, practiceFor: () => ({ ...progress(phase, actions), ...flags }) }),
@@ -93,6 +93,14 @@ test('Итоговый зачёт, отложенная проверка, исч
     { ...progress('summary', ['more', 'review']), failedFinal: true, canRetryFinal: false },
     { ...progress('summary', []), failedFinal: true, canRetryFinal: true }]) {
     assert.equal(withCoursePractice(step, { ...options, practiceFor: () => offRoute }), step);
+  }
+});
+
+test('Готовность итоговой проверки оставляет назначенное чтение', () => {
+  for (const lesson of lessons) {
+    const { step, progress, options } = boundary(lesson);
+    const view = progress('summary', ['test', 'more', 'review'], { stats: { passed: true, finalPassed: false } });
+    assert.equal(withCoursePractice(step, { ...options, practiceFor: () => ({ ...view, freshFinal: true }) }), step);
   }
 });
 
