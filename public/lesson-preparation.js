@@ -10,6 +10,7 @@ const stepActions = {
 const labels = { next: 'Дальше', answer: 'Проверить', skip: 'Пропустить задание', repeat: 'Повторить подготовку' };
 const statLabels = { answered: 'Ответов', correct: 'Верных', review: 'Для сверки', skipped: 'Пропусков' };
 const audioPath = /^\/audio\/[a-z0-9][a-z0-9-]*\.mp3$/u;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const changed = 'Подготовка обновилась. Проверьте текущий шаг.';
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 const text = value => typeof value === 'string';
@@ -39,6 +40,69 @@ function validView(data) {
     (data.step !== 'feedback' || Object.hasOwn(feedbackLabels, data.feedback?.status));
 }
 
+function draftScope({ version, attemptContext, itemId, revision }) {
+  return JSON.stringify([version, attemptContext, itemId, revision]);
+}
+
+function preparationDrafts(profileId, topicId) {
+  const prefix = 'nihongo-preparation-draft:' + JSON.stringify([profileId, topicId]) + ':';
+  function list() {
+    try {
+      const entries = [];
+      for (let index = 0; index < localStorage.length; index++) {
+        const key = localStorage.key(index);
+        if (!key?.startsWith(prefix)) continue;
+        try {
+          const value = JSON.parse(localStorage.getItem(key));
+          if (text(value?.scope) && text(value.answer) && value.answer.length <= 240 && integer(value.order)) {
+            entries.push({ ...value, key });
+          }
+        } catch { /* Ignore malformed local data. */ }
+      }
+      return entries.sort((a, b) => b.order - a.order || b.key.localeCompare(a.key));
+    } catch { return []; }
+  }
+  function remove(entry) {
+    try { if (entry?.key.startsWith(prefix)) localStorage.removeItem(entry.key); } catch { /* Storage is optional. */ }
+  }
+  function unlock(entry) {
+    if (!entry?.retry) return entry;
+    try {
+      const { key, retry, ...value } = entry;
+      if (!localStorage.getItem(key)) return undefined;
+      localStorage.setItem(key, JSON.stringify(value));
+      return { ...value, key };
+    } catch { return undefined; }
+  }
+  function save(scope, answer, { archived = false, retry, order = (list()[0]?.order ?? 0) + 1 } = {}) {
+    try {
+      const value = { scope, answer, archived, retry, order };
+      // Each write owns its key. A late acknowledgement can only remove its exact record.
+      const key = prefix + crypto.randomUUID();
+      localStorage.setItem(key, JSON.stringify(value));
+      // Keep two recent steps for continuation and one independent copy-only slot.
+      // A late conflict only changes the copy-only slot.
+      const kept = new Set();
+      const limit = archived ? 1 : 2;
+      for (const entry of list()) {
+        if (Boolean(entry.archived) !== archived) continue;
+        if (kept.size === limit || kept.has(entry.scope)) remove(entry);
+        else kept.add(entry.scope);
+      }
+      return localStorage.getItem(key) ? { ...value, key } : undefined;
+    } catch { return undefined; }
+  }
+  return { list, remove, unlock, save };
+}
+
+async function originFingerprint(origin) {
+  if (!origin) return '';
+  try {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(origin));
+    return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+  } catch { return null; }
+}
+
 export function mountLessonPreparation(root, { topicId, title, continueHref, continueLabel = 'Перейти к уроку',
   origin, profileId, request, escape, sessionContext, refreshSession }) {
   const life = new AbortController();
@@ -47,11 +111,20 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
   const requestSignal = () => AbortSignal.any([signal, AbortSignal.timeout(10000)]);
   const path = endpoint + '?' + new URLSearchParams({ topic: topicId });
   const destination = text(continueHref) && continueHref.startsWith('#/') ? continueHref : '#/today';
+  const drafts = preparationDrafts(profileId, topicId);
+  const originHash = originFingerprint(origin);
   let view, accepted, pending, stopAudio, loadedSessionContext;
   let busy = false;
   let confirmSkip = false;
   let heard = false;
+  let composing = false;
+  let imeEnter = false;
+  let imeEnterTimer;
   let draft = '';
+  let draftEntry;
+  let previousDraft = '';
+  let canCopyWithoutView = false;
+  let fingerprint;
   let error = '';
   let notice = '';
 
@@ -62,6 +135,20 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
   function button(action, label, style = 'outline', disabled = false, type = 'button') {
     return `<button class="button ${style}" type="${type}" data-preparation-action="${action}"${disabled ? ' disabled' : ''}>
       ${label}</button>`;
+  }
+
+  function draftStatus() {
+    if (!draft) return '';
+    return draftEntry ? 'Черновик сохранён в этом браузере.' : 'Черновик доступен в этой вкладке.';
+  }
+
+  function previousDraftContent() {
+    return `<details class="feedback-source" data-preparation-previous-draft open>
+      <summary>Прежний текст ответа</summary>
+      <textarea readonly rows="2" lang="ja" aria-label="Прежний текст ответа">\n${escape(previousDraft)}</textarea>
+      ${button('copy-draft', 'Скопировать текст')}
+      <p class="meta" role="status" data-preparation-copy-status></p>
+    </details>`;
   }
 
   function cardContent(card, phase) {
@@ -116,6 +203,7 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
       ${needsAudio ? audioContent(audio, disabled) : ''}
       <form data-preparation-answer aria-describedby="lesson-preparation-prompt">
         ${available.includes('answer') ? input : ''}
+        <p class="meta" role="status" data-preparation-draft-status>${draftStatus()}</p>
         <div class="actions">
           ${available.includes('answer') ? button('answer', labels.answer, 'primary', answerDisabled, 'submit') : ''}
           ${available.includes('skip') ? button('skip', labels.skip, 'outline', disabled) : ''}
@@ -158,6 +246,7 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     const disabled = busy || Boolean(pending);
     const phase = view?.phase;
     const step = view?.step;
+    const showPrevious = previousDraft && (view || !busy && canCopyWithoutView && loadedSessionContext === sessionContext?.());
     const heading = phase ? phases[phase] : 'Подготовка';
     const progressTitle = step === 'study' ? 'Карточка' : 'Задание';
     root.setAttribute('aria-busy', String(busy));
@@ -168,6 +257,7 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
       ${text(view?.editionNotice) && view.editionNotice.trim()
         ? `<p class="lesson-preparation-edition" role="status">${escape(view.editionNotice)}</p>` : ''}
       ${confirmSkip ? confirmation() : stepContent()}
+      ${showPrevious ? previousDraftContent() : ''}
       ${!profileId ? '<p>Подключитесь к локальному профилю, чтобы открыть подготовку.</p>' : ''}
       ${busy ? `<p role="status">${pending ? 'Сохраняем действие…' : 'Загружаем подготовку…'}</p>` : ''}
       ${notice ? `<p role="status" tabindex="-1">${escape(notice)}</p>` : ''}
@@ -251,7 +341,42 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     };
   }
 
-  function useView(data) {
+  function requestBody(data, action, requestId, answer, listened) {
+    const { attemptContext, version, revision, itemId } = data;
+    return JSON.stringify({ topicId, profileId, attemptContext, version, revision, itemId,
+      requestId, action, ...(origin ? { origin } : {}),
+      ...(action === 'answer' ? { answer, ...(listened ? { heard: true } : {}) } : {}) });
+  }
+
+  function canRestoreAnswer(data, entry) {
+    const { question } = data;
+    if (!question || entry.archived || entry.scope !== draftScope(data)) return false;
+    if (question.kind === 'choice' && entry.answer && !question.options.includes(entry.answer)) return false;
+    const retry = entry.retry;
+    return !retry || fingerprint !== null && retry.fingerprint === fingerprint && uuid.test(retry.requestId) &&
+      retry.heard === Boolean(question.audio);
+  }
+
+  function restoreDraft(data, copyOnly) {
+    const entries = drafts.list();
+    const entry = !copyOnly && data.step === 'question' ? entries.find(item => canRestoreAnswer(data, item)) : undefined;
+    previousDraft ||= entries.find(item => item !== entry && item.answer)?.answer ?? '';
+    draft = entry?.answer ?? '';
+    draftEntry = entry;
+    const { retry } = entry ?? {};
+    if (retry) pending = requestBody(data, 'answer', retry.requestId, draft, retry.heard);
+  }
+
+  function archiveDraft() {
+    if (!draft) return;
+    previousDraft = draft;
+    if (view) drafts.save(draftScope(view), draft, { archived: true, order: draftEntry?.order ?? 0 });
+    drafts.remove(draftEntry);
+    draft = '';
+    draftEntry = undefined;
+  }
+
+  function useView(data, { sent = false, submittedAnswer = false, copyOnly = false } = {}) {
     if (!validView(data)) throw new Error();
     if (data.profileId !== profileId) throw Object.assign(new Error(), { status: 409, code: 'profile_changed' });
     if (data.topicId !== topicId) throw Object.assign(new Error(), { status: 409 });
@@ -262,9 +387,16 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     const sameQuestion = sameContext && view?.step === 'question' && data.step === 'question' &&
       view.itemId === data.itemId && view.revision === data.revision && view.phase === data.phase &&
       view.question.prompt === data.question.prompt && view.question.audio === data.question.audio;
-    if (!sameQuestion) {
-      heard = false;
+    if (sent) pending = undefined;
+    if (submittedAnswer) {
+      drafts.remove(draftEntry);
       draft = '';
+      draftEntry = undefined;
+    }
+    if (!sameQuestion) {
+      previousDraft = draft || previousDraft;
+      heard = false;
+      restoreDraft(data, copyOnly);
     }
     accepted = view = data;
   }
@@ -284,9 +416,11 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
         if (!current()) return {};
         const context = sessionContext?.();
         const data = await request(path, { cache: 'no-store', signal: requestSignal() });
+        if (data?.profileId !== profileId || context !== sessionContext?.()) canCopyWithoutView = false;
         return { data, context };
       };
       let snapshot = await read(refresh).catch(failure => {
+        if ([401, 403].includes(failure.status)) canCopyWithoutView = false;
         if (refreshed || !refreshSession || ![401, 403].includes(failure.status)) throw failure;
         return read(true);
       });
@@ -299,11 +433,15 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
       }
       if (!matchesSession(snapshot)) throw new Error();
       const { data, context } = snapshot;
-      useView(data);
+      fingerprint = await originHash;
+      if (!current()) return;
+      if (!matchesSession(snapshot)) throw new Error();
+      useView(data, { copyOnly: Boolean(message) });
       loadedSessionContext = context;
       notice = message;
-    } catch {
+    } catch (failure) {
       if (!current()) return;
+      if ([401, 403, 409].includes(failure.status)) canCopyWithoutView = false;
       view = undefined;
       error = 'Не удалось загрузить подготовку. Попробуйте ещё раз.';
     } finally {
@@ -313,20 +451,25 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
   }
 
   async function send(action, answer) {
-    if (!current() || busy || !view || !pending && !actions().includes(action)) return;
+    if (!current() || busy || composing || imeEnter || !view || !pending && !actions().includes(action)) return;
     if (loadedSessionContext !== sessionContext?.()) {
+      canCopyWithoutView = false;
+      archiveDraft();
       view = pending = undefined;
       confirmSkip = false;
       heard = false;
-      draft = '';
       await load(true, changed);
       return;
     }
+    const submittedAnswer = pending ? JSON.parse(pending).action === 'answer' : action === 'answer';
     if (!pending) {
-      const { attemptContext, version, revision, itemId } = view;
-      pending = JSON.stringify({ topicId, profileId, attemptContext, version, revision, itemId,
-        requestId: crypto.randomUUID(), action, ...(origin ? { origin } : {}),
-        ...(action === 'answer' ? { answer, ...(view.question.audio && heard ? { heard: true } : {}) } : {}) });
+      const requestId = crypto.randomUUID();
+      const listened = submittedAnswer && Boolean(view.question.audio) && heard;
+      pending = requestBody(view, action, requestId, answer, listened);
+      if (submittedAnswer) {
+        draft = answer;
+        draftEntry = drafts.save(draftScope(view), draft, { retry: { requestId, fingerprint, heard: listened } });
+      }
     }
     confirmSkip = false;
     busy = true;
@@ -339,19 +482,20 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
         headers: { 'Content-Type': 'application/json' }, body: pending });
       if (!current()) return;
       if (loadedSessionContext !== sessionContext?.()) throw Object.assign(new Error(), { status: 409, code: 'stale_session' });
-      useView(data);
-      pending = undefined;
+      useView(data, { sent: true, submittedAnswer });
     } catch (failure) {
       if (!current()) return;
       refreshProfile = loadedSessionContext !== sessionContext?.() || ['profile_changed', 'stale_session'].includes(failure.code) ||
         [401, 403].includes(failure.status);
       reload = refreshProfile || failure.status === 409;
       if (reload) {
+        archiveDraft();
+        canCopyWithoutView = !refreshProfile && failure.code === 'preparation_changed';
         view = pending = undefined;
         heard = false;
-        draft = '';
       } else if (failure.status >= 400 && failure.status < 500) {
         pending = undefined;
+        if (submittedAnswer) draftEntry = drafts.unlock(draftEntry);
         error = 'Действие отклонено. Проверьте ответ и попробуйте ещё раз.';
       } else {
         error = 'Сервер не подтвердил действие. Можно повторить отправку.';
@@ -368,10 +512,34 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     render(true, '[data-preparation-action="skip-phase"]');
   }
 
+  function updateDraft(answer) {
+    if (!view || view.step !== 'question' || busy || pending || confirmSkip || answer === draft) return;
+    draft = answer.slice(0, 240);
+    draftEntry = drafts.save(draftScope(view), draft);
+    const status = root.querySelector('[data-preparation-draft-status]');
+    if (status && status.textContent !== draftStatus()) status.textContent = draftStatus();
+  }
+
+  function copyPrevious() {
+    const field = root.querySelector('[data-preparation-previous-draft] textarea');
+    if (!field) return;
+    field.focus();
+    field.select();
+    void root.ownerDocument?.defaultView?.navigator?.clipboard?.writeText(field.value).then(() => {
+      const status = root.querySelector('[data-preparation-copy-status]');
+      if (status && current()) status.textContent = 'Текст скопирован.';
+    }).catch(() => {});
+  }
+
   root.addEventListener('click', event => {
     const control = event.target.closest('[data-preparation-action]');
     if (!control || control.disabled || busy) return;
     const action = control.dataset.preparationAction;
+    if (action === 'copy-draft') {
+      copyPrevious();
+      return;
+    }
+    if (composing || imeEnter) return;
     if (action === 'reload') void load();
     else if (action === 'retry' && pending) void send();
     else if (action === 'skip-phase' && actions().includes(action) && !pending) {
@@ -381,10 +549,24 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
     else if (action === 'confirm-skip' && confirmSkip) void send('skip-phase');
     else if (['next', 'skip', 'repeat'].includes(action) && !pending && !confirmSkip) void send(action);
   }, { signal });
+  root.addEventListener('compositionstart', event => {
+    if (event.target.name === 'answer') composing = true;
+  }, { signal });
+  root.addEventListener('compositionend', event => {
+    if (event.target.name !== 'answer') return;
+    composing = false;
+    updateDraft(event.target.value);
+  }, { signal });
   root.addEventListener('input', event => {
-    if (event.target.name === 'answer') draft = event.target.value;
+    if (event.target.name === 'answer' && !composing && !event.isComposing) updateDraft(event.target.value);
   }, { signal });
   root.addEventListener('keydown', event => {
+    const imeKey = event.keyCode === 229 || event.key === 'Enter' && (composing || event.isComposing);
+    if (event.target.name === 'answer' && imeKey) {
+      imeEnter = true;
+      clearTimeout(imeEnterTimer);
+      imeEnterTimer = setTimeout(() => { imeEnter = false; }, 0);
+    }
     if (event.key !== 'Escape' || !confirmSkip) return;
     event.preventDefault();
     cancelSkip();
@@ -392,14 +574,15 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, con
   root.addEventListener('submit', event => {
     if (!event.target.matches('[data-preparation-answer]')) return;
     event.preventDefault();
-    if (busy || pending || confirmSkip || view?.step !== 'question' || view.question.audio != null && !heard) return;
-    draft = new FormData(event.target).get('answer');
-    if (text(draft) && draft.trim()) void send('answer', draft);
+    if (busy || pending || composing || imeEnter || confirmSkip || view?.step !== 'question' || view.question.audio != null && !heard) return;
+    const answer = new FormData(event.target).get('answer');
+    if (text(answer) && answer.trim()) void send('answer', answer);
   }, { signal });
   if (profileId) void load(false);
   else render();
   return () => {
     life.abort();
+    clearTimeout(imeEnterTimer);
     stopAudio?.();
   };
 }
