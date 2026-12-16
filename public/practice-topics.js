@@ -221,6 +221,24 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь рассказывать о событии с позиции его участника и сообщать о том, что сделали с предметом или где проходит событие.',
     reminder: 'Вспомните, как назвать действующего, того, кого затронуло действие, и отличить обычный порядок от завершённого события.',
   },
+  {
+    topicId: 'n4-actions-as-topics', page: 'nominalization', level: 'N4', blockPrefix: 'practice-n4-minna-38',
+    title: 'Действие как тема высказывания', focuses: ['evaluation', 'object', 'focus'],
+    intro: 'Потренируйтесь оценивать занятие, называть забытое действие или известный факт и выделять важную деталь.',
+    reminder: 'Вспомните, как сделать действие темой оценки, объектом высказывания или частью пояснения.',
+  },
+  {
+    topicId: 'n4-causes-and-reactions', page: 'causes', level: 'N4', blockPrefix: 'practice-n4-minna-39',
+    title: 'Причины, последствия и реакции', focuses: ['reaction', 'cause', 'reason'],
+    intro: 'Потренируйтесь объяснять свою реакцию, называть причину события и обосновывать решение.',
+    reminder: 'Вспомните, как связать причину с реакцией или последствием и как объяснить своё решение.',
+  },
+  {
+    topicId: 'n4-indirect-questions-and-trials', page: 'inquiries', level: 'N4', blockPrefix: 'practice-n4-minna-40',
+    title: 'Косвенные вопросы и проба действия', focuses: ['detail', 'whether', 'trial'],
+    intro: 'Потренируйтесь уточнять недостающую деталь, проверять ответ «да» или «нет» и просить разрешения попробовать действие.',
+    reminder: 'Вспомните, как встроить вопрос в другую фразу и попросить разрешения на пробу.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 

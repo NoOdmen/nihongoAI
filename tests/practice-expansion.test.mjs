@@ -10,6 +10,7 @@ const read = file => JSON.parse(readFileSync(new URL(file, knowledge), 'utf8').r
 const parts = ['start', 'core', 'application', 'assessment'];
 const sections = { intro: 6, grammar: 18, vocabulary: 16, translation: 12, composition: 12,
   reading: 7, listening: 10, speaking: 6, final: 18, delayed: 12 };
+const trialPermission = /[てで]みても(?:いい|よい|良い)ですか$/u;
 const courses = [
   { lesson: 1, prefix: 'identity', recovery: 'identity', forms: {
     identity: /(?:です|(?:では|じゃ)ありません)$/u, question: /ですか$/u, also: /も.+です$/u,
@@ -141,6 +142,15 @@ const courses = [
   } },
   { lesson: 37, prefix: 'passive', forms: {
     direct: /は.+に.+れました$/u, affected: /は.+に.+を.+れました$/u, event: /れ(?:ます|ました)$/u,
+  } },
+  { lesson: 38, prefix: 'nominalization', forms: {
+    evaluation: /の(?:は.+|が(?:好|す)き)です$/u, object: /のを.+(?:ました|ますか)$/u, focus: /のは.+です$/u,
+  } },
+  { lesson: 39, prefix: 'causes', forms: {
+    reaction: /[てで].+(?:でした|かったです|ました)$/u, cause: /で.+ました$/u, reason: /ので.+(?:ます|ません)$/u,
+  } },
+  { lesson: 40, prefix: 'inquiries', forms: {
+    detail: /か(?!どうか).+/u, whether: /かどうか.+/u, trial: trialPermission,
   } },
 ];
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
@@ -354,6 +364,94 @@ const productiveChecks = [
       ],
     ],
   },
+  {
+    page: 'nominalization',
+    final: [
+      [
+        ['final-05', 'evaluation', /のは(?:難|むずか)しいです$/u, '大きな額をまっすぐ掛けるのは簡単です',
+          ['まっすぐ大きな額を掛けるのは難しいです', '大きな額を真っ直ぐ掛けるのは難しいです',
+            '真っ直ぐおおきながくをかけるのはむずかしいです']],
+        ['final-11', 'object', /のを(?:忘|わす)れました$/u, 'コピー機から原本を取り出したのを覚えています'],
+        ['final-17', 'focus', /(?:直|なお)したのは.+です$/u, 'この人形を直したのは向かいの店の職人です'],
+      ],
+      [
+        ['final-06', 'evaluation', /のが(?:好|す)きです$/u, '私は街の看板の文字を写すのが嫌いです'],
+        ['final-12', 'object', /のを(?:知|し)っていますか$/u, '広場の噴水が直ったのを知っていますか',
+          ['広場の噴水が無くなったのを知っていますか', 'ひろばのふんすいが無くなったのをしっていますか']],
+        ['final-18', 'focus', /(?:代表|だいひょう)なのは.+です$/u, 'この劇団の代表なのは田中さんです'],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-03', 'evaluation', /のは(?:大切|たいせつ)です$/u, '荷物を送った後で住所を確かめるのは大切です'],
+        ['delayed-07', 'object', /のを(?:知|し)っていますか$/u, '演奏会が一時間早く始まったのを知っていますか'],
+        ['delayed-11', 'focus', /あるのは.+だけです$/u, 'この建物で公衆電話があるのは二階だけです'],
+      ],
+      [
+        ['delayed-04', 'evaluation', /のが(?:好|す)きです$/u, '私は木の箱に色を塗るのが嫌いです'],
+        ['delayed-08', 'object', /のを(?:忘|わす)れました$/u, 'マイクを受付から持ってくるのを忘れました'],
+        ['delayed-12', 'focus', /(?:人気|にんき)なのは.+です$/u, 'この展示室で人気なのは木の魚です'],
+      ],
+    ],
+  },
+  {
+    page: 'causes',
+    final: [
+      [
+        ['final-01', 'reaction', /(?:会|あ)って.+かったです$/u, '十年ぶりに先生に会って、悲しかったです'],
+        ['final-02', 'cause', /(?:霜|しも)で.+ました$/u, '強い日差しで、茶の葉が黒くなりました'],
+        ['final-03', 'reason', /(?:練習|れんしゅう)したいので/u, '新しい曲を練習したくないので、今日は楽譜を持って帰ります'],
+      ],
+      [
+        ['final-04', 'reaction', /(?:細|こま)かくて.+ました$/u, '彫刻の模様が大きくて、驚きました'],
+        ['final-05', 'cause', /(?:注文|ちゅうもん)ミスで/u, '注文ミスで、違う皿が二枚届きました'],
+        ['final-06', 'reason', /(?:倉庫|そうこ)なので/u, 'ここは倉庫なので、中で遊びます'],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'reaction', /ならなくて.+ました$/u, '豆が柔らかくなって、困りました'],
+        ['delayed-02', 'cause', /(?:砂|すな)ぼこりで/u, '砂ぼこりで、壁が汚れました'],
+        ['delayed-03', 'reason', /(?:眩|まぶ)しいので/u, '光がまぶしいので、カーテンを少し開けます'],
+      ],
+      [
+        ['delayed-04', 'reaction', /(?:真|ま)っ(?:暗|くら)で/u, '地下の通路が明るくて、怖かったです'],
+        ['delayed-05', 'cause', /(?:湿気|しっけ)で/u, '湿気で、ギターの弦が切れました'],
+        ['delayed-06', 'reason', /(?:複雑|ふくざつ)なので/u, 'この図は簡単なので、色を付けて説明します'],
+      ],
+    ],
+  },
+  {
+    page: 'inquiries',
+    final: [
+      [
+        ['final-01', 'detail', /(?:誰|だれ)が.+か(?:教|おし)えてください$/u, '誰が書庫の鍵をなくしたか教えてください'],
+        ['final-07', 'whether', /(?:見本|みほん)かどうか/u, 'このカップは見本だと確認します'],
+        ['final-13', 'trial', trialPermission, 'このテーブルを畳んでもいいですか',
+          ['このテーブルを畳んでみてもよいですか', 'このテーブルを畳んでみても良いですか']],
+      ],
+      [
+        ['final-02', 'detail', /(?:何人|なんにん).+か(?:確認|かくにん)します$/u, '屋根のある広場に誰が残ったか確認します'],
+        ['final-08', 'whether', /(?:便利|べんり)かどうか/u, '荷物を運ぶのにこの道具が必要かどうか確認します'],
+        ['final-14', 'trial', trialPermission, '細いマーカーで枠を描いてみます',
+          ['細いマーカーで枠を描いてみてもよいですか', '細いマーカーで枠を描いてみても良いですか']],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'detail', /どうやって.+か(?:教|おし)えてください$/u, 'いつ玄関マットのしみを取ったか教えてください'],
+        ['delayed-05', 'whether', /(?:掃除|そうじ)の(?:日|ひ)かどうか/u, '明日はカフェの掃除の日かどうか聞きます'],
+        ['delayed-09', 'trial', trialPermission, '自分でこのお知らせを声に出して読んでもいいですか',
+          ['自分でこのお知らせを声に出して読んでみてもよいですか', '自分でこのお知らせを声に出して読んでみても良いですか']],
+      ],
+      [
+        ['delayed-02', 'detail', /なぜ.+か(?:聞|き)きます$/u, 'いつショーケースを外に出したか聞きます'],
+        ['delayed-06', 'whether', /(?:静|しず)かかどうか/u, '広場のそばの家が夜九時過ぎに静かだと伝えます'],
+        ['delayed-10', 'trial', trialPermission, 'この古い自動演奏機のハンドルを回してみます',
+          ['この古い自動演奏機のハンドルを回してみてもよいですか', 'この古い自動演奏機のハンドルを回してみても良いですか']],
+      ],
+    ],
+  },
 ];
 
 for (const { page, final, delayed } of productiveChecks) {
@@ -387,12 +485,19 @@ for (const { page, final, delayed } of productiveChecks) {
       assert.equal(result.passed, true);
       assert.equal(result.items.length, mode === 'test' ? 9 : 6);
       let failed;
-      for (const [suffix, focus, construction, wrongAnswer] of targets) {
+      for (const [suffix, focus, construction, wrongAnswer, validAlternatives = []] of targets) {
         const id = page + '-' + suffix;
         const item = bank.get(id);
         const productive = result.items.filter(row => bank.get(row.id).focus === focus && bank.get(row.id).kind === 'input');
         assert.deepEqual(productive.map(row => row.id), [id]);
         for (const answer of item.answers) assert.match(key(answer), construction, id);
+
+        for (const answer of validAlternatives) {
+          const attempt = completeRound(previous, mode, now, { action: 'answer', questionId: id, answer });
+          const result = attempt.runs.at(-1);
+          assert.equal(result.items.find(row => row.id === id)?.status, 'correct', `${id} · ${answer}`);
+          assert.equal(result.passed, true, id);
+        }
 
         for (const [response, expectedStatus] of [
           [{ action: 'answer', questionId: id, answer: wrongAnswer }, 'review'],
