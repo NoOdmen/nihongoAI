@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { loadLearningContent } from '../lib/learning-content.mjs';
+import { grammarRecoveryErrors, grammarRecoveryForms, grammarRecoveryTopicIds } from '../lib/recovery-flow.mjs';
 import { buildLevelWorkload } from '../lib/n5-workload.mjs';
 import { selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
@@ -63,4 +64,28 @@ test('План и нагрузка ждут верного результата 
   attempts.set(targetId, correct('2026-01-04T00:00:00.000Z'));
   assert.equal(plan().action, 'recheck');
   assert.equal(workload().status, 'recheck');
+});
+
+test('Общая карта форм связывает пробы 13 и 14, подтверждение одной темы не закрывает ошибку в другой', () => {
+  const wishes = 'n5-wishes-and-purpose';
+  assert.deepEqual(grammarRecoveryTopicIds, [wishes, topicId]);
+  const wishesForms = grammarRecoveryForms(wishes);
+  assert.deepEqual(wishesForms.map(form => [form.id, form.probeIds.length]),
+    [['item-action', 1], ['purpose', 2], ['question-negative', 1]]);
+  assert.deepEqual(grammarRecoveryForms(topicId).map(form => [form.id, form.probeIds.length]),
+    [['request', 1], ['offer', 2], ['ongoing', 1]]);
+  assert.deepEqual(grammarRecoveryForms('unrelated'), []);
+  for (const id of grammarRecoveryTopicIds) {
+    for (const { probeIds } of grammarRecoveryForms(id)) {
+      for (const probeId of probeIds) {
+        const question = bank.questions.get(probeId);
+        assert.equal(question?.topicId, id);
+        assert.equal(question?.skillId, skillId);
+      }
+    }
+  }
+  const missed = { ...probe(0), topicId: wishes, level: 'N5', exerciseId: wishesForms[0].probeIds[0] };
+  const n4Confirmed = [probe(0), probe(1)].map(answer => ({ ...answer, status: 'correct' }));
+  assert.deepEqual(grammarRecoveryErrors(wishes, [missed, ...n4Confirmed]), [missed]);
+  assert.deepEqual(grammarRecoveryErrors(topicId, [missed, ...n4Confirmed]), []);
 });
